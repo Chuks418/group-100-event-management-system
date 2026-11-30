@@ -43,6 +43,7 @@ async function apiRequest(path, options = {}) {
 
     error.code = data?.error?.code || 'REQUEST_FAILED';
     error.status = response.status;
+    error.details = data?.error?.details || {};
 
     throw error;
   }
@@ -200,4 +201,12 @@ export function getRefundPreview(reference) {
   return apiRequest(
     `/bookings/${encodeURIComponent(reference)}/refund-preview`,
   );
+}
+
+// Staff ticket check-in
+export function checkInTicket({ ticketToken, eventId }) {
+  return apiRequest('/checkin', {
+    method: 'POST',
+    body: { ticketToken, eventId },
+  });
 }

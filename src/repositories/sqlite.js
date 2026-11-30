@@ -138,6 +138,20 @@ export function createSqliteRepository(db) {
       'SELECT * FROM bookings WHERE reference = ?'
     ),
 
+    checkInBooking: db.prepare(`
+  UPDATE bookings
+  SET checked_in_at = ?
+  WHERE reference = ?
+    AND status = 'paid'
+    AND checked_in_at IS NULL
+    AND EXISTS (
+      SELECT 1
+      FROM ticket_tiers
+      WHERE ticket_tiers.id = bookings.tier_id
+        AND ticket_tiers.event_id = ?
+    )
+`),
+
     findBookingById: db.prepare(
       'SELECT * FROM bookings WHERE id = ?'
     ),
@@ -341,6 +355,22 @@ export function createSqliteRepository(db) {
         statements.findBookingByReference.get(reference)
       );
     },
+
+    async checkInBooking(reference, eventId, checkedInAt) {
+  const result = statements.checkInBooking.run(
+    checkedInAt,
+    reference,
+    eventId,
+  );
+
+  if (result.changes !== 1) {
+    return null;
+  }
+
+  return mapBooking(
+    statements.findBookingByReference.get(reference)
+  );
+},
 
     async findBookingById(bookingId) {
       return mapBooking(

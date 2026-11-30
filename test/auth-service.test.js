@@ -44,19 +44,18 @@ describe('Authentication service', () => {
     assert.equal('passwordHash' in result.user, false);
   });
 
-  it('normalizes email addresses', async () => {
-    const repository = createTestRepository();
-    const authService = createAuthService(repository);
+  it('normalizes email addresses and assigns attendee role', async () => {
+  const repository = createTestRepository();
+  const authService = createAuthService(repository);
 
-    const result = await authService.signup({
-      email: '  ORGANIZER@EXAMPLE.COM ',
-      password: 'SecurePass123',
-      role: 'organizer',
-    });
-
-    assert.equal(result.user.email, 'organizer@example.com');
-    assert.equal(result.user.role, 'organizer');
+  const result = await authService.signup({
+    email: '  USER@EXAMPLE.COM ',
+    password: 'SecurePass123',
   });
+
+  assert.equal(result.user.email, 'user@example.com');
+  assert.equal(result.user.role, 'attendee');
+});
 
   it('stores a password hash rather than the original password', async () => {
     const repository = createTestRepository();
@@ -128,6 +127,19 @@ describe('Authentication service', () => {
       (error) => error.code === 'VALIDATION'
     );
   });
+
+  it('rejects public registration with the organizer role', async () => {
+  const authService = createAuthService(createTestRepository());
+
+  await assert.rejects(
+    () => authService.signup({
+      email: 'organizer@example.com',
+      password: 'SecurePass123',
+      role: 'organizer',
+    }),
+    (error) => error.code === 'VALIDATION'
+  );
+});
 
   it('logs in with the correct credentials', async () => {
     const authService = createAuthService(createTestRepository());
