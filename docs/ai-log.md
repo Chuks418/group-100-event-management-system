@@ -83,3 +83,17 @@ An in-memory lock variable is not a reliable database-level safeguard because se
 - **What I asked:** Review the Build 8 changes, verify the waitlist service imports, check the working tree and run the complete test suite.
 - **What came back:** The filename mismatch was corrected, and the project passed its full automated test suite.
 - **What was wrong (or "nothing"):** Windows' case-insensitive filesystem could conceal the filename mismatch. The issue was documented in `docs/build-8-debugging.md` as a cross-platform compatibility risk. No actual Linux deployment failure was claimed.
+
+## Build 9
+
+### Prompt 1: QR check-in, security and CI implementation
+
+- **What I asked:** Implement signed QR ticket tokens, staff-only check-in, rejection of forged and repeated tickets, security headers, rate limiting, automated tests, GitHub Actions CI and the React frontend.
+- **What came back:** Ticket-token signing and verification, check-in service and API, security middleware, rate limiting, CI workflow, security checklist and React pages for attendees, organizers and staff.
+- **What was wrong (or "nothing"):** The implementation needed additional review to confirm that ticket tokens used a separate secret from login tokens and that paid bookings used their original creation time when generating tokens. These issues were reviewed and corrected.
+
+### Prompt 2: Build 9 security review and verification
+
+- **What I asked:** Review the implementation against the Build 9 requirements, test the security controls, verify the frontend and backend, and check that public registration could not create organizer or staff accounts.
+- **What came back:** Additional authentication and API tests, attendee-only public registration, staff account provisioning through an administrative script, and verification of the check-in workflow.
+- **What was wrong (or "nothing"):** The initial registration implementation allowed users to select privileged roles. This was corrected so public registration creates attendee accounts only. The final backend test suite passed all 186 tests with zero failures, and the React production build succeeded. The GitHub Actions run and live camera QR scanning remain unverified.

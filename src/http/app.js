@@ -2,9 +2,16 @@
 import { createReadStream } from 'node:fs';
 import { realpath, stat } from 'node:fs/promises';
 import { createServer } from 'node:http';
-import { extname, isAbsolute, relative, resolve, sep } from 'node:path';
+import {
+  extname,
+  isAbsolute,
+  relative,
+  resolve,
+  sep,
+} from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DomainError } from '../domain/errors.js';
+import { applySecurityHeaders } from './securityHeaders.js';
 import { Router } from './router.js';
 
 const DEFAULT_PUBLIC_DIRECTORY = fileURLToPath(
@@ -29,6 +36,8 @@ const STATUS_BY_ERROR_CODE = {
   VALIDATION: 400,
   INVALID_JSON: 400,
   INVALID_PATH: 400,
+  INVALID_TICKET: 400,
+  EVENT_MISMATCH: 400,
 
   NOT_FOUND: 404,
 
@@ -44,21 +53,46 @@ const STATUS_BY_ERROR_CODE = {
   EMAIL_TAKEN: 409,
   INVALID_STATE: 409,
   INVALID_TRANSITION: 409,
+  DUPLICATE_CHECKIN: 409,
+  BOOKING_NOT_ELIGIBLE: 409,
 
   PAYMENT_DECLINED: 402,
+
+  RATE_LIMITED: 429,
 };
 
-function sendJson(response, status, body) {
+function sendJson(response, status, body, headers = {}) {
   response.writeHead(status, {
     'content-type': 'application/json; charset=utf-8',
+    ...headers,
   });
+
   response.end(JSON.stringify(body));
 }
 
-function sendError(response, status, code, message) {
-  sendJson(response, status, {
-    error: { code, message },
-  });
+function sendError(response, status, code, message, details = {}) {
+  const headers = {};
+
+  if (
+    code === 'RATE_LIMITED' &&
+    Number.isInteger(details.retryAfterSeconds) &&
+    details.retryAfterSeconds > 0
+  ) {
+    headers['Retry-After'] = String(details.retryAfterSeconds);
+  }
+
+  sendJson(
+    response,
+    status,
+    {
+      error: {
+        code,
+        message,
+        ...(Object.keys(details).length > 0 ? { details } : {}),
+      },
+    },
+    headers,
+  );
 }
 
 async function readJsonBody(request) {
@@ -103,6 +137,7 @@ async function servePublicFile(
   }
 
   const root = resolve(publicDirectory);
+
   const requestedPath = resolve(
     root,
     `.${decodedPath === '/' ? '/index.html' : decodedPath}`,
@@ -193,6 +228,8 @@ export function createAppServer({
   }
 
   return createServer(async (request, response) => {
+    applySecurityHeaders(response);
+
     try {
       const url = new URL(request.url, 'http://localhost');
 
@@ -243,7 +280,7 @@ export function createAppServer({
           'Route not found',
         );
       }
-        } catch (error) {
+    } catch (error) {
       console.error('Request failed:', error);
 
       if (response.headersSent) {
@@ -257,7 +294,9 @@ export function createAppServer({
           STATUS_BY_ERROR_CODE[error.code] ?? 400,
           error.code,
           error.message,
+          error.details,
         );
+
         return;
       }
 

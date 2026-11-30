@@ -1,9 +1,8 @@
+
 import { newId } from '../domain/ids.js';
 import { DomainError } from '../domain/errors.js';
 import { hashPassword, verifyPassword } from '../lib/password.js';
 import { createToken } from '../lib/token.js';
-
-const VALID_ROLES = ['attendee', 'organizer', 'staff'];
 
 function normalizeEmail(email) {
   if (typeof email !== 'string') {
@@ -47,11 +46,20 @@ export function createAuthService(repository) {
         );
       }
 
-      const role = input.role ?? 'attendee';
-
-      if (!VALID_ROLES.includes(role)) {
-        throw new DomainError('VALIDATION', 'Invalid account role');
+      // Public registration is strictly attendee-only.
+      // Organizer and staff accounts must be provisioned
+      // through authorized administrative processes.
+      if (
+        input.role !== undefined &&
+        input.role !== 'attendee'
+      ) {
+        throw new DomainError(
+          'VALIDATION',
+          'Public registration is only available for attendee accounts.'
+        );
       }
+
+      const role = 'attendee';
 
       const existingUser = await repository.findUserByEmail(email);
 
