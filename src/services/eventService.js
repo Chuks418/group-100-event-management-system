@@ -179,5 +179,25 @@ export function createEventService(repository) {
 
       return searchEvents(summaries, criteria, sortBy);
     },
+        async listEventsPage(criteria = {}, sortBy = 'date', { limit = 20, offset = 0 } = {}) {
+      if (!Number.isInteger(limit) || limit < 1) {
+        throw new DomainError('VALIDATION', 'limit must be a positive whole number');
+      }
+
+      if (!Number.isInteger(offset) || offset < 0) {
+        throw new DomainError('VALIDATION', 'offset must be a non-negative whole number');
+      }
+
+      const pageSize = Math.min(limit, 100);
+      const allEvents = await this.listEvents(criteria, sortBy);
+
+      return {
+        events: allEvents.slice(offset, offset + pageSize),
+        total: allEvents.length,
+        limit: pageSize,
+        offset,
+      };
+    },
   };
+
 }

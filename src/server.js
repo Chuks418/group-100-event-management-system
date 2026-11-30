@@ -8,10 +8,12 @@ import { createSqliteRepository } from './repositories/sqlite.js';
 import { createEventService } from './services/eventService.js';
 import { createBookingService } from './services/bookingService.js';
 import { createAuthService } from './services/authService.js';
+import { createCheckinService } from './services/checkinService.js';
 import { createMockPaymentGateway } from './lib/mockPaymentGateway.js';
 import { PORT } from './config.js';
 import { createMaintenanceJob } from './jobs/maintenance.js';
 import { createWaitlistService } from './services/waitlistService.js';
+import { createTicketToken } from './lib/ticketToken.js';
 
 export function startServer(port = PORT) {
   const db = createDatabase();
@@ -19,48 +21,54 @@ export function startServer(port = PORT) {
   const repository = createSqliteRepository(db);
   const paymentGateway = createMockPaymentGateway();
 
-    const eventService = createEventService(repository);
+  const eventService = createEventService(repository);
   const waitlistService = createWaitlistService(repository);
 
   const bookingService = createBookingService(
     repository,
     paymentGateway,
     {
+      createTicketToken,
       onSeatsReleased: async (tierId) => {
         await waitlistService.offerAvailableSeats({ tierId });
       },
     },
   );
+
   const authService = createAuthService(repository);
+  const checkinService = createCheckinService(repository);
+
   const runMaintenance = createMaintenanceJob(repository);
 
-    runMaintenance().catch((error) => {
+  runMaintenance().catch((error) => {
     console.error('Initial booking maintenance failed:', error);
   });
-const maintenanceInterval = setInterval(() => {
-  runMaintenance().catch((error) => {
-    console.error('Booking maintenance failed:', error);
-  });
-}, 60_000);
 
-    const router = createApiRouter(
+  const maintenanceInterval = setInterval(() => {
+    runMaintenance().catch((error) => {
+      console.error('Booking maintenance failed:', error);
+    });
+  }, 60_000);
+
+  const router = createApiRouter(
     eventService,
     bookingService,
     authService,
     repository,
     waitlistService,
+    checkinService,
   );
 
   const server = createAppServer({ router });
 
   server.on('close', () => {
-  clearInterval(maintenanceInterval);
-  db.close();
-});
+    clearInterval(maintenanceInterval);
+    db.close();
+  });
 
   server.listen(port, () => {
     console.log(
-      `Event ticketing server listening on port ${server.address().port}`
+      `Event ticketing server listening on port ${server.address().port}`,
     );
   });
 
