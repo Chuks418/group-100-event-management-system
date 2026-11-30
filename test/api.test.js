@@ -4,6 +4,8 @@ import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { readFileSync } from 'node:fs';
 import { createHmac } from 'node:crypto';
+import { createCheckinService } from '../src/services/checkinService.js';
+import { createTicketToken } from '../src/lib/ticketToken.js';
 
 import { createAppServer } from '../src/http/app.js';
 import { createApiRouter } from '../src/http/routes.js';
@@ -17,6 +19,8 @@ import { createMaintenanceJob } from '../src/jobs/maintenance.js';
 
 process.env.JWT_SECRET ??=
   'EventHub-Test-Secret-At-Least-32-Characters-Long';
+  process.env.TICKET_SECRET ??=
+  'EventHub-Test-Ticket-Secret-At-Least-32-Characters';
 
 describe('Build 7 API authentication and authorization', () => {
   let server;
@@ -28,6 +32,8 @@ describe('Build 7 API authentication and authorization', () => {
   let attendeeA;
   let attendeeB;
   let repository;
+  let staffA;
+  let staffB;
 
   async function request(path, {
     method = 'GET',
@@ -58,20 +64,46 @@ describe('Build 7 API authentication and authorization', () => {
     };
   }
 
-  async function signup(email, role = 'attendee') {
-    const result = await request('/api/auth/signup', {
-      method: 'POST',
-      body: {
-        email,
-        password: 'Password123!',
-        role,
-      },
-    });
+  async function signup(email) {
+  const result = await request('/api/auth/signup', {
+    method: 'POST',
+    body: {
+      email,
+      password: 'Password123!',
+    },
+  });
 
-    assert.equal(result.status, 201);
+  assert.equal(result.status, 201);
 
-    return result.data;
+  return result.data;
+}
+
+async function createTestAccount(email, role = 'attendee') {
+  const account = await signup(email);
+
+  if (role === 'attendee') {
+    return account;
   }
+
+  // Privileged roles are provisioned directly in the test database,
+  // not through public registration.
+  db.prepare(
+    'UPDATE users SET role = ? WHERE id = ?',
+  ).run(role, account.user.id);
+
+  // Log in again so the account receives a token reflecting its role.
+  const login = await request('/api/auth/login', {
+    method: 'POST',
+    body: {
+      email,
+      password: 'Password123!',
+    },
+  });
+
+  assert.equal(login.status, 200);
+
+  return login.data;
+}
 
   async function createPublishedEvent({
     title = 'Lagos Tech Meetup',
@@ -132,6 +164,26 @@ describe('Build 7 API authentication and authorization', () => {
     return result;
   }
 
+  async function createPaidBooking(tierId, token = attendeeA.token) {
+  const booking = await createBooking(tierId, token);
+
+  assert.equal(booking.status, 201);
+
+  const payment = await request(
+    `/api/bookings/${booking.data.reference}/pay`,
+    {
+      method: 'POST',
+      token,
+    },
+  );
+
+  assert.equal(payment.status, 200);
+  assert.equal(payment.data.status, 'paid');
+  assert.equal(typeof payment.data.ticketToken, 'string');
+
+  return payment.data;
+}
+
   before(async () => {
     db = new DatabaseSync(':memory:');
     db.exec('PRAGMA foreign_keys = ON');
@@ -155,19 +207,24 @@ describe('Build 7 API authentication and authorization', () => {
 
     const eventService = createEventService(repository);
     const bookingService = createBookingService(
-      repository,
-      paymentGateway,
-    );
+  repository,
+  paymentGateway,
+  {
+    createTicketToken,
+  },
+);
     const authService = createAuthService(repository);
     const waitlistService = createWaitlistService(repository);
+    const checkinService = createCheckinService(repository);
 
     const router = createApiRouter(
-      eventService,
-      bookingService,
-      authService,
-      repository,
-      waitlistService,
-    );
+  eventService,
+  bookingService,
+  authService,
+  repository,
+  waitlistService,
+  checkinService,
+);
 
     server = createAppServer({ router });
 
@@ -177,10 +234,33 @@ describe('Build 7 API authentication and authorization', () => {
 
     baseUrl = `http://127.0.0.1:${server.address().port}`;
 
-    organizerA = await signup('organizer-a@example.com', 'organizer');
-    organizerB = await signup('organizer-b@example.com', 'organizer');
-    attendeeA = await signup('attendee-a@example.com');
-    attendeeB = await signup('attendee-b@example.com');
+    organizerA = await createTestAccount(
+  'organizer-a@example.com',
+  'organizer',
+);
+
+organizerB = await createTestAccount(
+  'organizer-b@example.com',
+  'organizer',
+);
+
+attendeeA = await createTestAccount(
+  'attendee-a@example.com',
+);
+
+attendeeB = await createTestAccount(
+  'attendee-b@example.com',
+);
+
+staffA = await createTestAccount(
+  'staff-a@example.com',
+  'staff',
+);
+
+staffB = await createTestAccount(
+  'staff-b@example.com',
+  'staff',
+  );
   });
 
   after(async () => {
@@ -241,6 +321,34 @@ describe('Build 7 API authentication and authorization', () => {
     assert.equal(result.status, 400);
     assert.equal(result.data.error.code, 'VALIDATION');
   });
+
+  it('rejects public signup with the staff role', async () => {
+  const result = await request('/api/auth/signup', {
+    method: 'POST',
+    body: {
+      email: 'staff@example.com',
+      password: 'Password123!',
+      role: 'staff',
+    },
+  });
+
+    it('rejects public signup with the organizer role', async () => {
+    const result = await request('/api/auth/signup', {
+      method: 'POST',
+      body: {
+        email: 'public-organizer@example.com',
+        password: 'Password123!',
+        role: 'organizer',
+      },
+    });
+
+    assert.equal(result.status, 400);
+    assert.equal(result.data.error.code, 'VALIDATION');
+  });
+
+  assert.equal(result.status, 400);
+  assert.equal(result.data.error.code, 'VALIDATION');
+});
 
   it('logs in with valid credentials and returns a token', async () => {
     const result = await request('/api/auth/login', {
@@ -1175,4 +1283,200 @@ describe('Build 7 API authentication and authorization', () => {
     assert.equal(result.status, 404);
     assert.equal(result.data.error.code, 'NOT_FOUND');
   });
+
+  // Build 9: QR ticket check-in
+
+  it('allows staff to check in a valid paid ticket', async () => {
+    const { event, tier } = await createPublishedEvent();
+    const booking = await createPaidBooking(tier.id);
+
+    const result = await request('/api/checkin', {
+      method: 'POST',
+      token: staffA.token,
+      body: {
+        ticketToken: booking.ticketToken,
+        eventId: event.id,
+      },
+    });
+
+    assert.equal(result.status, 200);
+    assert.equal(result.data.success, true);
+    assert.equal(result.data.reference, booking.reference);
+    assert.ok(result.data.checkedInAt);
+
+    const saved = await repository.findBookingByReference(
+      booking.reference,
+    );
+
+    assert.ok(saved.checkedInAt);
+  });
+
+  it('rejects a forged or edited ticket token', async () => {
+    const { event, tier } = await createPublishedEvent();
+    const booking = await createPaidBooking(tier.id);
+
+    const [payload, signature] = booking.ticketToken.split('.');
+
+    const editedSignature =
+      `${signature[0] === 'A' ? 'B' : 'A'}${signature.slice(1)}`;
+
+    const forgedToken = `${payload}.${editedSignature}`;
+
+    const result = await request('/api/checkin', {
+      method: 'POST',
+      token: staffA.token,
+      body: {
+        ticketToken: forgedToken,
+        eventId: event.id,
+      },
+    });
+
+    assert.equal(result.status, 400);
+    assert.equal(result.data.error.code, 'INVALID_TICKET');
+  });
+
+  it('rejects a ticket belonging to a different event', async () => {
+    const first = await createPublishedEvent();
+    const second = await createPublishedEvent();
+
+    const booking = await createPaidBooking(first.tier.id);
+
+    const result = await request('/api/checkin', {
+      method: 'POST',
+      token: staffA.token,
+      body: {
+        ticketToken: booking.ticketToken,
+        eventId: second.event.id,
+      },
+    });
+
+    assert.equal(result.status, 400);
+    assert.equal(result.data.error.code, 'EVENT_MISMATCH');
+  });
+
+  it('rejects check-in by an attendee', async () => {
+    const { event, tier } = await createPublishedEvent();
+    const booking = await createPaidBooking(tier.id);
+
+    const result = await request('/api/checkin', {
+      method: 'POST',
+      token: attendeeA.token,
+      body: {
+        ticketToken: booking.ticketToken,
+        eventId: event.id,
+      },
+    });
+
+    assert.equal(result.status, 403);
+    assert.equal(result.data.error.code, 'FORBIDDEN');
+  });
+
+  it('rejects a refunded booking ticket', async () => {
+    const { event, tier } = await createPublishedEvent();
+    const booking = await createPaidBooking(tier.id);
+
+    const cancellation = await request(
+      `/api/bookings/${booking.reference}/cancel`,
+      {
+        method: 'POST',
+        token: attendeeA.token,
+      },
+    );
+
+    assert.equal(cancellation.status, 200);
+    assert.equal(cancellation.data.status, 'refunded');
+
+    const result = await request('/api/checkin', {
+      method: 'POST',
+      token: staffA.token,
+      body: {
+        ticketToken: booking.ticketToken,
+        eventId: event.id,
+      },
+    });
+
+    assert.equal(result.status, 409);
+    assert.equal(
+      result.data.error.code,
+      'BOOKING_NOT_ELIGIBLE',
+    );
+  });
+
+  it('rejects a second scan and returns the first check-in time', async () => {
+    const { event, tier } = await createPublishedEvent();
+    const booking = await createPaidBooking(tier.id);
+
+    const first = await request('/api/checkin', {
+      method: 'POST',
+      token: staffA.token,
+      body: {
+        ticketToken: booking.ticketToken,
+        eventId: event.id,
+      },
+    });
+
+    assert.equal(first.status, 200);
+
+    const second = await request('/api/checkin', {
+      method: 'POST',
+      token: staffA.token,
+      body: {
+        ticketToken: booking.ticketToken,
+        eventId: event.id,
+      },
+    });
+
+    assert.equal(second.status, 409);
+    assert.equal(
+      second.data.error.code,
+      'DUPLICATE_CHECKIN',
+    );
+
+    assert.equal(
+      second.data.error.details.checkedInAt,
+      first.data.checkedInAt,
+    );
+  });
+
+  it('allows exactly one admission when two staff scan simultaneously', async () => {
+    const { event, tier } = await createPublishedEvent();
+    const booking = await createPaidBooking(tier.id);
+
+    const scan = (token) => request('/api/checkin', {
+      method: 'POST',
+      token,
+      body: {
+        ticketToken: booking.ticketToken,
+        eventId: event.id,
+      },
+    });
+
+    const results = await Promise.all([
+      scan(staffA.token),
+      scan(staffB.token),
+    ]);
+
+    const successful = results.filter(
+      (result) => result.status === 200,
+    );
+
+    const rejected = results.filter(
+      (result) => result.status === 409,
+    );
+
+    assert.equal(successful.length, 1);
+    assert.equal(rejected.length, 1);
+
+    assert.equal(
+      rejected[0].data.error.code,
+      'DUPLICATE_CHECKIN',
+    );
+
+    const saved = await repository.findBookingByReference(
+      booking.reference,
+    );
+
+    assert.ok(saved.checkedInAt);
+  });
+
 });

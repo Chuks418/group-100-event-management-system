@@ -13,6 +13,7 @@ export function createBookingService(
   {
     clock = { now: () => new Date() },
     onSeatsReleased = async () => {},
+    createTicketToken = null,
   } = {},
 ) {
   if (!repository || !paymentGateway) {
@@ -21,7 +22,7 @@ export function createBookingService(
     );
   }
 
-    async function notifySeatsReleased(tierId) {
+  async function notifySeatsReleased(tierId) {
     try {
       await onSeatsReleased(tierId);
     } catch (error) {
@@ -52,7 +53,7 @@ export function createBookingService(
         );
       }
 
-            await notifySeatsReleased(booking.tierId);
+      await notifySeatsReleased(booking.tierId);
       return updated;
     }
 
@@ -81,7 +82,7 @@ export function createBookingService(
     await repository.saveTier(tier);
     await repository.saveBooking(current);
 
-        await notifySeatsReleased(current.tierId);
+    await notifySeatsReleased(current.tierId);
     return current;
   }
 
@@ -109,6 +110,10 @@ export function createBookingService(
         ...booking,
         tier: null,
         event: null,
+        ticketToken:
+          booking.status === 'paid' && createTicketToken
+            ? createTicketToken(booking.reference, booking.createdAt)
+            : null,
       };
     }
 
@@ -118,6 +123,10 @@ export function createBookingService(
       ...booking,
       tier,
       event: event ?? null,
+      ticketToken:
+        booking.status === 'paid' && createTicketToken
+          ? createTicketToken(booking.reference, booking.createdAt)
+          : null,
     };
   }
 
