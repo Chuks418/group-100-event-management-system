@@ -322,17 +322,21 @@ staffB = await createTestAccount(
     assert.equal(result.data.error.code, 'VALIDATION');
   });
 
-  it('rejects public signup with the staff role', async () => {
-  const result = await request('/api/auth/signup', {
-    method: 'POST',
-    body: {
-      email: 'staff@example.com',
-      password: 'Password123!',
-      role: 'staff',
-    },
+   it('rejects public signup with the staff role', async () => {
+    const result = await request('/api/auth/signup', {
+      method: 'POST',
+      body: {
+        email: 'staff@example.com',
+        password: 'Password123!',
+        role: 'staff',
+      },
+    });
+
+    assert.equal(result.status, 400);
+    assert.equal(result.data.error.code, 'VALIDATION');
   });
 
-    it('rejects public signup with the organizer role', async () => {
+  it('rejects public signup with the organizer role', async () => {
     const result = await request('/api/auth/signup', {
       method: 'POST',
       body: {
@@ -345,10 +349,6 @@ staffB = await createTestAccount(
     assert.equal(result.status, 400);
     assert.equal(result.data.error.code, 'VALIDATION');
   });
-
-  assert.equal(result.status, 400);
-  assert.equal(result.data.error.code, 'VALIDATION');
-});
 
   it('logs in with valid credentials and returns a token', async () => {
     const result = await request('/api/auth/login', {
