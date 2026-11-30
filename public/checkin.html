@@ -1,0 +1,99 @@
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta
+      name="description"
+      content="Validate EventHub tickets and check in attendees."
+    >
+    <title>Staff Check-in | EventHub</title>
+    <link rel="stylesheet" href="/css/styles.css">
+    <script type="module" src="/js/pages/checkin.js"></script>
+  </head>
+
+  <body>
+    <header class="site-header">
+      <a class="brand" href="/" aria-label="EventHub home">
+        Event<span>Hub</span>
+      </a>
+
+      <nav aria-label="Main navigation">
+        <a href="/">Discover events</a>
+        <a href="/tickets.html">My tickets</a>
+      </nav>
+    </header>
+
+    <main class="container">
+      <section class="search-section">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">EVENTHUB STAFF</p>
+            <h1>Ticket check-in</h1>
+            <p>Validate a paid ticket before admitting an attendee.</p>
+          </div>
+        </div>
+
+        <div id="checkin-message" role="alert" hidden></div>
+
+        <form id="checkin-form">
+          <div class="form-group">
+            <label for="event-id">Event ID</label>
+            <input
+              id="event-id"
+              name="eventId"
+              type="text"
+              autocomplete="off"
+              placeholder="Enter the event ID"
+              required
+            >
+          </div>
+
+          <div class="form-group">
+            <label for="ticket-token">Ticket QR token</label>
+            <textarea
+              id="ticket-token"
+              name="ticketToken"
+              rows="4"
+              autocomplete="off"
+              placeholder="Paste the scanned ticket token here"
+              required
+            ></textarea>
+            <p class="form-hint">
+              QR scanning will be integrated when the approved QR encoder
+              is supplied. For now, enter the token manually.
+            </p>
+          </div>
+
+          <button
+            id="checkin-button"
+            class="button button-primary"
+            type="submit"
+          >
+            Validate and check in
+          </button>
+        </form>
+
+        <section id="checkin-result" aria-live="polite" hidden>
+          <h2 id="result-heading"></h2>
+          <p id="result-message"></p>
+          <p id="result-reference"></p>
+          <p id="result-time"></p>
+        </section>
+
+        <button
+          id="logout-button"
+          class="button button-secondary"
+          type="button"
+        >
+          Sign out
+        </button>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <p>EventHub &mdash; Discover. Book. Experience.</p>
+    </footer>
+  </body>
+</html>
