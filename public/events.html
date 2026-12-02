@@ -13,24 +13,47 @@
     <script type="module" src="./js/pages/event.js"></script>
   </head>
 
-  <body>
-    <header class="site-header">
+  <body class="event-details-page">
+    <header class="site-header event-page-header">
       <a class="brand" href="index.html" aria-label="EventHub home">
         Event<span>Hub</span>
       </a>
 
-      <nav aria-label="Main navigation">
-        <a href="index.html">Discover events</a>
+      <nav aria-label="Main navigation" class="account-nav">
+        <a href="index.html">
+          <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="9"></circle>
+            <path d="m15.5 8.5-2.2 4.8-4.8 2.2 2.2-4.8 4.8-2.2Z"></path>
+          </svg>
+          Discover
+        </a>
+        <a href="tickets.html">
+          <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M3 8a2 2 0 0 0 0 4v4a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-4a2 2 0 0 1 0-4V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v2Z"></path>
+            <path d="M13 5v2m0 3v2m0 3v2"></path>
+          </svg>
+          My tickets
+        </a>
       </nav>
     </header>
 
     <main class="container event-container">
       <a class="back-link" href="index.html" aria-label="Back to events list">
-        &larr; Back to events
+        <span aria-hidden="true">&larr;</span>
+        Back to events
       </a>
 
-      <div id="event-content" aria-live="polite" aria-busy="true">
-        <p>Loading event details...</p>
+      <div
+        id="event-content"
+        class="event-content"
+        aria-live="polite"
+        aria-busy="true"
+      >
+        <div class="event-loading" aria-label="Loading event details">
+          <span></span>
+          <span></span>
+          <span></span>
+        </div>
       </div>
 
       <section

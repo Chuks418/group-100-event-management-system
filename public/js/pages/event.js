@@ -241,6 +241,23 @@ function createTierCard(tier) {
     }
   });
 
+  const soldPercent = tier.capacity > 0
+    ? Math.min(100, Math.round((tier.sold / tier.capacity) * 100))
+    : 100;
+
+  const capacityBucket = Math.round(soldPercent / 10) * 10;
+
+  const capacityProgress = el('div', {
+    className: `capacity-progress capacity-level-${capacityBucket}`,
+    attrs: {
+      role: 'progressbar',
+      'aria-label': `${soldPercent}% of ${tier.name} tickets sold`,
+      'aria-valuemin': '0',
+      'aria-valuemax': '100',
+      'aria-valuenow': String(soldPercent),
+    },
+  }, [el('span', { className: 'capacity-progress-fill' })]);
+
   return el('article', { className: 'tier-card' }, [
     el('div', { className: 'tier-card-heading' }, [
       el('h3', { text: tier.name }),
@@ -250,6 +267,7 @@ function createTierCard(tier) {
       }),
     ]),
     availability,
+    capacityProgress,
     bookingForm,
   ]);
 }
