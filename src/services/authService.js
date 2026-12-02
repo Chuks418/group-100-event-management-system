@@ -27,6 +27,7 @@ function publicUser(user) {
   };
 }
 
+let dummyHashPassword;
 export function createAuthService(repository) {
   if (!repository) {
     throw new TypeError('An auth repository is required');
@@ -80,10 +81,24 @@ export function createAuthService(repository) {
         createdAt: new Date().toISOString(),
       };
 
-      await repository.createUser(user);
-
+      // await repository.createUser(user);
+      
+      // DEALING WITH RACE CONDITION WHEN TWO USERS OF SAME EMAIL SIGNUP same time
+      try {
+        await repository.createUser(user);
+      } catch (error) {
+        // Two signups at the same moment: the UNIQUE index decides.
+        if (error?.code === 'SQLITE_CONSTRAINT_UNIQUE' || error?.code === 'SQLITE_CONSTRAINT') {
+          throw new DomainError(
+            'EMAIL_TAKEN',
+            'An account with this email address already exists'
+          );
+        }
+        
+        throw error;
+      }
+      
       const safeUser = publicUser(user);
-
       return {
         user: safeUser,
         token: createToken(safeUser),
@@ -102,10 +117,14 @@ export function createAuthService(repository) {
 
       const user = await repository.findUserByEmail(email);
 
-      const passwordIsValid = user?.passwordHash
-        ? await verifyPassword(input.password, user.passwordHash)
-        : false;
+      dummyHashPassword ??= await hashPassword('not-a-real-password');
 
+      // const passwordIsValid = user?.passwordHash
+      //   ? await verifyPassword(input.password, user.passwordHash)
+      //   : false;
+
+      // MAKING IT TO SEARCH AND DB on Time
+      const passwordIsValid = await verifyPassword(input.password, user?.passwordHash ?? dummyHashPassword) && Boolean(user?.passwordHash)
       if (!user || !passwordIsValid) {
         throw new DomainError(
           'INVALID_CREDENTIALS',
