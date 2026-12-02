@@ -138,9 +138,18 @@ export function createSqliteRepository(db) {
       'SELECT * FROM bookings WHERE reference = ?'
     ),
 
+    // ONLY A BOOKING THAT IS PENDING BECOMES PAID
+    markBookkingPaid: db.prepare(`
+      UPDATE bookings
+      SET status = 'paid', charge_id = ? 
+      WHERE reference = ?
+      AND status = 'pending'
+    `),
+
+    // CHECK IN SO THAT USED TICKET CANNOT BE USED AGAGIN
     checkInBooking: db.prepare(`
   UPDATE bookings
-  SET checked_in_at = ?
+  SET status = 'checked_in', checked_in_at = ?
   WHERE reference = ?
     AND status = 'paid'
     AND checked_in_at IS NULL
@@ -350,6 +359,14 @@ export function createSqliteRepository(db) {
   }
 },
 
+// MARK BOOKING PAID
+   async markBookingPaid(reference, chargeId){
+    const result = statements.markBookkingPaid.run(chargeId, reference)
+
+    if(result.changes !==1) return null;
+
+    return mapBooking(statements.findBookingByReference.get(reference))
+   },
     async findBookingByReference(reference) {
       return mapBooking(
         statements.findBookingByReference.get(reference)
