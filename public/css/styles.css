@@ -36,7 +36,8 @@ body {
 
 button,
 input,
-select {
+select,
+textarea {
   font: inherit;
 }
 
@@ -53,7 +54,8 @@ a {
 button:focus-visible,
 a:focus-visible,
 input:focus-visible,
-select:focus-visible {
+select:focus-visible,
+textarea:focus-visible {
   outline: 3px solid rgba(49, 87, 213, 0.25);
   outline-offset: 2px;
 }
@@ -178,7 +180,8 @@ select:focus-visible {
 }
 
 .form-group input,
-.form-group select {
+.form-group select,
+.form-group textarea {
   width: 100%;
   min-height: 44px;
   padding: 10px 12px;
@@ -192,8 +195,13 @@ select:focus-visible {
   color: #98a2b3;
 }
 
+.form-group textarea::placeholder {
+  color: #98a2b3;
+}
+
 .form-group input:disabled,
-.form-group select:disabled {
+.form-group select:disabled,
+.form-group textarea:disabled {
   cursor: not-allowed;
   background: #f0f2f5;
 }
@@ -934,6 +942,4 @@ select:focus-visible {
     align-items: flex-start;
     flex-direction: column;
   }
-}
-
 }

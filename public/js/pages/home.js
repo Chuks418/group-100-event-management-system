@@ -46,7 +46,7 @@ function renderAccountNavigation() {
 
   if (!getToken()) {
     const loginLink = el('a', {
-      href: '/login.html',
+      href: 'login.html',
       text: 'Login / Sign up',
     });
 

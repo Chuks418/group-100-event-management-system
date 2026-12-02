@@ -52,7 +52,7 @@ function showEventError(message) {
       el('p', { text: message }),
       el('a', {
         className: 'button button-primary',
-        href: '/',
+        href: 'index.html',
         text: 'Back to events',
       }),
     ])

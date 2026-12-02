@@ -64,6 +64,28 @@ describe('HTTP app', () => {
     assert.match(await response.text(), /Event Ticketing/);
   });
 
+  it('serves the check-in page stylesheet', async () => {
+    const pageResponse = await fetch(`${baseUrl}/checkin.html`);
+    const page = await pageResponse.text();
+    const stylesheetPath = page.match(
+      /<link rel="stylesheet" href="([^"]+)"/,
+    )?.[1];
+
+    assert.equal(pageResponse.status, 200);
+    assert.ok(stylesheetPath);
+
+    const stylesheetResponse = await fetch(
+      new URL(stylesheetPath, pageResponse.url),
+    );
+
+    assert.equal(stylesheetResponse.status, 200);
+    assert.match(
+      stylesheetResponse.headers.get('content-type'),
+      /^text\/css/,
+    );
+    assert.match(await stylesheetResponse.text(), /\.site-header/);
+  });
+
   it('does not serve files outside public', async () => {
     const response = await fetch(`${baseUrl}/%2e%2e%2fREADME.md`);
 
