@@ -159,7 +159,7 @@ function createBookingCard(booking) {
       'View event'
     );
 
-    eventLink.href = `/event.html?id=${encodeURIComponent(booking.event.id)}`;
+    eventLink.href = `/events.html?id=${encodeURIComponent(booking.event.id)}`;
     actions.append(eventLink);
   }
 

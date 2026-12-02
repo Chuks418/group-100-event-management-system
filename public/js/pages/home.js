@@ -148,7 +148,7 @@ function createEventCard(event) {
 
   const link = el('a', {
     className: 'button button-primary event-link',
-    href: `/event.html?id=${encodeURIComponent(event.id)}`,
+    href: `/events.html?id=${encodeURIComponent(event.id)}`,
     text: 'View event',
     attrs: {
       'aria-label': `View ${event.title}`,
