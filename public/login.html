@@ -9,18 +9,24 @@
       content="Sign in or create your EventHub account."
     >
     <title>Login | EventHub</title>
-    <link rel="stylesheet" href="/css/styles.css">
-    <script type="module" src="/js/pages/login.js"></script>
+    <link rel="stylesheet" href="./css/styles.css">
+    <script type="module" src="./js/pages/login.js"></script>
   </head>
 
   <body>
     <header class="site-header">
-      <a class="brand" href="/" aria-label="EventHub home">
+      <a class="brand" href="index.html" aria-label="EventHub home">
         Event<span>Hub</span>
       </a>
 
       <nav aria-label="Main navigation">
-        <a href="/">Discover events</a>
+        <a href="index.html">
+          <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="9"></circle>
+            <path d="m15.5 8.5-2.2 4.8-4.8 2.2 2.2-4.8 4.8-2.2Z"></path>
+          </svg>
+          Discover events
+        </a>
       </nav>
     </header>
 
@@ -122,10 +128,13 @@
 
             <div class="form-group">
               <label for="signup-role">Account type</label>
-              <select id="signup-role" name="role" required>
-                <option value="attendee">Attendee — book tickets</option>
-                <option value="organizer">Organizer — create events</option>
+              <div class="select-control">
+                <select id="signup-role" name="role" required>
+                  <option value="attendee">Attendee — book tickets</option>
+                  <option value="organizer">Organizer — create events</option>
                 </select>
+                <span class="select-chevron" aria-hidden="true"></span>
+              </div>
             </div>
 
             <button

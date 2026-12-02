@@ -271,7 +271,7 @@ function createEventCard(event) {
     card.querySelector('.event-card-content').appendChild(
       el('a', {
         className: 'back-link',
-        href: `/event.html?id=${encodeURIComponent(event.id)}`,
+        href: `/events.html?id=${encodeURIComponent(event.id)}`,
         text: 'View public event',
       })
     );
