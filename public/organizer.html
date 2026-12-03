@@ -10,10 +10,23 @@
     >
     <title>Organizer Dashboard | EventHub</title>
     <link rel="stylesheet" href="./css/styles.css">
+    <script src="./js/pageLoader.js" defer></script>
     <script type="module" src="./js/pages/organizer.js"></script>
   </head>
 
   <body>
+    <div
+      class="page-loader"
+      id="page-loader"
+      role="status"
+      aria-live="polite"
+      aria-label="Loading EventHub"
+    >
+      <div class="page-loader-ring" aria-hidden="true">
+        <span class="page-loader-brand">Event<span>Hub</span></span>
+      </div>
+    </div>
+
     <header class="site-header">
       <a class="brand" href="index.html" aria-label="EventHub home">
         Event<span>Hub</span>

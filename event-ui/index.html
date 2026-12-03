@@ -4,8 +4,118 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Event Tickets</title>
+    <style>
+      #page-loader {
+        position: fixed;
+        inset: 0;
+        z-index: 9999;
+        display: grid;
+        place-items: center;
+        background: #11142d;
+        opacity: 1;
+        visibility: visible;
+        transition: opacity 320ms ease, visibility 0s linear 320ms;
+      }
+
+      #page-loader.is-hidden {
+        opacity: 0;
+        visibility: hidden;
+        pointer-events: none;
+      }
+
+      .page-loader-ring {
+        position: relative;
+        display: grid;
+        place-items: center;
+        width: 184px;
+        aspect-ratio: 1;
+        border-radius: 50%;
+      }
+
+      .page-loader-ring::before,
+      .page-loader-ring::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        border: 2px solid rgba(169, 227, 216, 0.16);
+        border-top-color: #a9e3d8;
+        border-right-color: rgba(169, 227, 216, 0.62);
+        border-radius: 50%;
+        animation: eventhub-loader-spin 1.2s linear infinite;
+      }
+
+      .page-loader-ring::after {
+        inset: 10px;
+        border-width: 1px;
+        border-top-color: transparent;
+        border-right-color: rgba(173, 155, 255, 0.68);
+        border-bottom-color: rgba(173, 155, 255, 0.28);
+        animation-duration: 1.8s;
+        animation-direction: reverse;
+      }
+
+      .page-loader-brand {
+        position: relative;
+        z-index: 1;
+        color: #f8f5ff;
+        font: 800 1.45rem Inter, "Segoe UI", Arial, sans-serif;
+        letter-spacing: -0.7px;
+      }
+
+      .page-loader-brand span {
+        color: #a9e3d8;
+      }
+
+      @keyframes eventhub-loader-spin {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        #page-loader {
+          transition: none;
+        }
+
+        .page-loader-ring::before,
+        .page-loader-ring::after {
+          animation: none;
+        }
+      }
+    </style>
+    <script>
+      const startedAt = performance.now();
+      let dismissed = false;
+
+      function dismissPageLoader() {
+        if (dismissed) return;
+        dismissed = true;
+
+        const pageLoader = document.querySelector("#page-loader");
+        if (!pageLoader) return;
+
+        const remainingTime = Math.max(0, 450 - (performance.now() - startedAt));
+        window.setTimeout(() => {
+          pageLoader.classList.add("is-hidden");
+          window.setTimeout(() => pageLoader.remove(), 380);
+        }, remainingTime);
+      }
+
+      window.addEventListener("load", dismissPageLoader, { once: true });
+      window.setTimeout(dismissPageLoader, 8000);
+    </script>
   </head>
   <body>
+    <div
+      id="page-loader"
+      role="status"
+      aria-live="polite"
+      aria-label="Loading EventHub"
+    >
+      <div class="page-loader-ring" aria-hidden="true">
+        <span class="page-loader-brand">Event<span>Hub</span></span>
+      </div>
+    </div>
     <div id="root"></div>
     <script type="module" src="/src/main.jsx"></script>
   </body>

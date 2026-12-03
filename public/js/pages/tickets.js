@@ -142,7 +142,49 @@ function createBookingCard(booking) {
 
   const divider = createElement('div', 'ticket-divider');
 
-  const details = createElement('div', 'ticket-details');
+  const detailsId = `booking-details-${String(booking.reference)
+    .replace(/[^a-zA-Z0-9_-]/g, '-')}`;
+  const details = createElement(
+    'div',
+    'ticket-details ticket-details-collapsible'
+  );
+  details.id = detailsId;
+
+  const detailsToggle = createElement(
+    'button',
+    'ticket-details-toggle',
+    'Show ticket details'
+  );
+  detailsToggle.type = 'button';
+  detailsToggle.setAttribute('aria-expanded', 'false');
+  detailsToggle.setAttribute('aria-controls', detailsId);
+
+  const mobileViewport = window.matchMedia('(max-width: 650px)');
+
+  function setDetailsExpanded(expanded) {
+    detailsToggle.setAttribute('aria-expanded', String(expanded));
+    detailsToggle.textContent = expanded
+      ? 'Hide ticket details'
+      : 'Show ticket details';
+    details.classList.toggle(
+      'is-expanded',
+      expanded && mobileViewport.matches
+    );
+    details.setAttribute(
+      'aria-hidden',
+      String(mobileViewport.matches && !expanded)
+    );
+  }
+
+  detailsToggle.addEventListener('click', () => {
+    const expanded =
+      detailsToggle.getAttribute('aria-expanded') === 'true';
+    setDetailsExpanded(!expanded);
+  });
+
+  mobileViewport.addEventListener('change', () => {
+    setDetailsExpanded(false);
+  });
 
   const detailItems = [
     ['Ticket type', booking.tier?.name || 'Unavailable'],
@@ -160,7 +202,8 @@ function createBookingCard(booking) {
     details.append(item);
   }
 
-  card.append(media, heading, divider, details);
+  card.append(media, heading, divider, detailsToggle, details);
+  setDetailsExpanded(false);
 
   const actions = createElement('div', 'ticket-actions');
 
