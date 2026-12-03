@@ -15,6 +15,7 @@ import {
   clearSession,
   logout,
 } from '../session.js';
+import { getEventArtwork } from '../eventArtwork.js';
 
 const ticketsList = document.querySelector('#tickets-list');
 
@@ -95,10 +96,21 @@ function createElement(tag, className, text) {
 function createBookingCard(booking) {
   const card = createElement('article', 'ticket-card');
 
+  const eventTitle = booking.event?.title || 'Event';
+  const image = createElement('img', 'ticket-card-image');
+  image.src = getEventArtwork(eventTitle);
+  image.alt = '';
+  image.loading = 'lazy';
+  image.decoding = 'async';
+
+  const media = createElement('div', 'ticket-card-media');
+  media.setAttribute('aria-hidden', 'true');
+  media.append(image);
+
   const heading = createElement('div', 'ticket-card-heading');
   const eventDetails = createElement('div', 'ticket-event-details');
 
-  const eventTitle = createElement(
+  const eventHeading = createElement(
     'h2',
     'ticket-event-title',
     booking.event?.title || 'Event details unavailable'
@@ -118,7 +130,7 @@ function createBookingCard(booking) {
     formatDate(booking.event?.startsAt)
   );
 
-  eventDetails.append(eventTitle, venue, eventDate);
+  eventDetails.append(eventHeading, venue, eventDate);
 
   const status = createElement(
     'span',
@@ -148,7 +160,7 @@ function createBookingCard(booking) {
     details.append(item);
   }
 
-  card.append(heading, divider, details);
+  card.append(media, heading, divider, details);
 
   const actions = createElement('div', 'ticket-actions');
 

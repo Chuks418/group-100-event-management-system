@@ -2,6 +2,7 @@
 import { listEvents } from '../api.js';
 import { el } from '../ui.js';
 import { getToken, getUserRole, logout } from '../session.js';
+import { getEventArtwork } from '../eventArtwork.js';
 
 const eventsList = document.querySelector('#events-list');
 const resultsCount = document.querySelector('#results-count');
@@ -82,24 +83,6 @@ function formatDate(dateValue) {
     month: 'short',
     year: 'numeric',
   });
-}
-
-function getEventArtwork(title) {
-  const normalizedTitle = title.toLowerCase();
-
-  if (/\b(health|wellness|fitness|medical|yoga|workout)\b/.test(normalizedTitle)) {
-    return '/images/event-wellness.svg';
-  }
-
-  if (/\b(music|art|arts|festival|concert|theatre|dance|film)\b/.test(normalizedTitle)) {
-    return '/images/event-arts.svg';
-  }
-
-  if (/\b(tech|digital|innovation|software|startup|data|database|coding|developer|conference|workshop)\b/.test(normalizedTitle)) {
-    return '/images/event-tech.svg';
-  }
-
-  return '/images/event-gathering.svg';
 }
 
 function renderAccountNavigation() {

@@ -8,6 +8,7 @@ import {
 
 import { getToken, getUserRole } from '../session.js';
 import { el } from '../ui.js';
+import { getEventArtwork } from '../eventArtwork.js';
 
 const eventContent = document.querySelector('#event-content');
 const checkoutSection = document.querySelector('#checkout-section');
@@ -70,10 +71,25 @@ function showBookingError(container, message) {
   }
 }
 
-function createTierCard(tier) {
+function createTierCard(tier, eventTitle) {
   const seatsLeft = Math.max(0, tier.capacity - tier.sold);
   const soldOut = seatsLeft === 0;
   const maximumQuantity = soldOut ? 10 : Math.min(10, seatsLeft);
+
+  const ticketImage = el('img', {
+    className: 'tier-card-image',
+    src: getEventArtwork(eventTitle),
+    alt: '',
+    loading: 'lazy',
+    decoding: 'async',
+  });
+
+  const ticketMedia = el('div', {
+    className: 'tier-card-media',
+    attrs: {
+      'aria-hidden': 'true',
+    },
+  }, [ticketImage]);
 
   const quantityInput = el('input', {
     id: `quantity-${tier.id}`,
@@ -259,6 +275,7 @@ function createTierCard(tier) {
   }, [el('span', { className: 'capacity-progress-fill' })]);
 
   return el('article', { className: 'tier-card' }, [
+    ticketMedia,
     el('div', { className: 'tier-card-heading' }, [
       el('h3', { text: tier.name }),
       el('strong', {
@@ -302,7 +319,7 @@ function displayEvent(event) {
   const tiersGrid = el('div', { className: 'tiers-grid' });
 
   for (const tier of event.tiers) {
-    tiersGrid.appendChild(createTierCard(tier));
+    tiersGrid.appendChild(createTierCard(tier, event.title));
   }
 
   eventContent.replaceChildren(
