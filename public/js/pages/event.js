@@ -1,8 +1,10 @@
 
 import {
   getEvent,
+  getBooking,
   createBooking,
   pay,
+  cancelBooking,
   joinWaitlist,
 } from '../api.js';
 
@@ -19,9 +21,11 @@ const paymentForm = document.querySelector('#payment-form');
 const paymentError = document.querySelector('#payment-error');
 const paymentSuccess = document.querySelector('#payment-success');
 const payButton = document.querySelector('#pay-button');
+const closeCheckoutButton = document.querySelector('#close-checkout-button');
 
 const params = new URLSearchParams(window.location.search);
 const eventId = params.get('id');
+const bookingReference = params.get('booking');
 
 const currencyFormatter = new Intl.NumberFormat('en-NG', {
   style: 'currency',
@@ -29,7 +33,12 @@ const currencyFormatter = new Intl.NumberFormat('en-NG', {
   maximumFractionDigits: 0,
 });
 
+const PAYMENT_TIMEOUT_MS = 5 * 60 * 1000;
+
 let currentBooking = null;
+let countdownInterval = null;
+let paymentDeadline = null;
+let paymentIsProcessing = false;
 
 function formatPrice(priceCents) {
   return currencyFormatter.format(priceCents / 100);
@@ -68,6 +77,133 @@ function showBookingError(container, message) {
   if (errorMessage) {
     errorMessage.textContent = message;
     errorMessage.hidden = false;
+  }
+}
+
+function stopPaymentCountdown() {
+  window.clearInterval(countdownInterval);
+  countdownInterval = null;
+}
+
+function resetCheckout() {
+  stopPaymentCountdown();
+  paymentDeadline = null;
+  currentBooking = null;
+  paymentIsProcessing = false;
+  checkoutSection.hidden = true;
+  paymentForm.reset();
+  paymentError.hidden = true;
+  paymentSuccess.hidden = true;
+  countdown.textContent = '05:00';
+  payButton.disabled = false;
+  payButton.textContent = 'Pay now';
+  closeCheckoutButton.disabled = false;
+  closeCheckoutButton.textContent = 'Back to event';
+
+  for (const input of paymentForm.querySelectorAll('input')) {
+    input.disabled = false;
+  }
+}
+
+function returnToEvent(message, type = 'error') {
+  resetCheckout();
+  eventContent.querySelector('#checkout-notice')?.remove();
+  eventContent.prepend(
+    el('p', {
+      id: 'checkout-notice',
+      className: `message message-${type}`,
+      text: message,
+      attrs: {
+        role: 'status',
+      },
+    })
+  );
+  eventContent.scrollIntoView({
+    behavior: 'smooth',
+    block: 'start',
+  });
+}
+
+async function closeCheckout() {
+  if (paymentIsProcessing) {
+    return;
+  }
+
+  stopPaymentCountdown();
+  closeCheckoutButton.disabled = true;
+  closeCheckoutButton.textContent = 'Closing checkout...';
+
+  if (currentBooking?.status === 'pending') {
+    try {
+      await cancelBooking(currentBooking.reference);
+    } catch (error) {
+      showPaymentError(
+        `Unable to close this reservation: ${error.message || 'Please try again.'}`
+      );
+      closeCheckoutButton.disabled = false;
+      closeCheckoutButton.textContent = 'Back to event';
+
+      if (paymentDeadline > Date.now()) {
+        startPaymentCountdown();
+      } else {
+        void expirePaymentWindow();
+      }
+
+      return;
+    }
+  }
+
+  returnToEvent('Checkout closed. You can select tickets again.', 'success');
+}
+
+async function expirePaymentWindow() {
+  stopPaymentCountdown();
+  payButton.disabled = true;
+  closeCheckoutButton.disabled = true;
+  let notice = 'Payment time expired. Please select tickets again.';
+
+  if (currentBooking?.status === 'pending') {
+    try {
+      await cancelBooking(currentBooking.reference);
+    } catch (error) {
+      if (!['INVALID_TRANSITION', 'BOOKING_EXPIRED'].includes(error.code)) {
+        notice =
+          `Payment time expired, but the reservation could not be cancelled: ${error.message || 'Please try again.'}`;
+      }
+    }
+  }
+
+  returnToEvent(notice);
+}
+
+function updatePaymentCountdown() {
+  const remainingMilliseconds = paymentDeadline - Date.now();
+
+  if (remainingMilliseconds <= 0) {
+    countdown.textContent = '00:00';
+    stopPaymentCountdown();
+
+    if (!paymentIsProcessing) {
+      void expirePaymentWindow();
+    }
+
+    return;
+  }
+
+  const remainingSeconds = Math.ceil(remainingMilliseconds / 1000);
+  const minutes = Math.floor(remainingSeconds / 60);
+  const seconds = remainingSeconds % 60;
+
+  countdown.textContent =
+    `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+}
+
+function startPaymentCountdown() {
+  stopPaymentCountdown();
+  updatePaymentCountdown();
+
+  if (paymentDeadline > Date.now()) {
+    countdownInterval = window.setInterval(updatePaymentCountdown, 1000);
   }
 }
 
@@ -235,6 +371,9 @@ function createTierCard(tier, eventTitle) {
       return;
     }
 
+    eventContent.querySelector('#checkout-notice')?.remove();
+    paymentDeadline = Date.now() + PAYMENT_TIMEOUT_MS;
+    countdown.textContent = '05:00';
     bookButton.disabled = true;
     bookButton.textContent = 'Reserving...';
 
@@ -251,6 +390,9 @@ function createTierCard(tier, eventTitle) {
         bookingForm,
         error.message || 'Unable to reserve tickets. Please try again.'
       );
+      stopPaymentCountdown();
+      paymentDeadline = null;
+      countdown.textContent = '05:00';
     } finally {
       bookButton.disabled = soldOut;
       bookButton.textContent = soldOut ? 'Sold out' : 'Book tickets';
@@ -346,6 +488,13 @@ function showCheckout(tier, booking) {
 
   checkoutSection.hidden = false;
 
+  if (!Number.isFinite(paymentDeadline)) {
+    void expirePaymentWindow();
+    return;
+  }
+
+  startPaymentCountdown();
+
   checkoutSection.scrollIntoView({
     behavior: 'smooth',
     block: 'start',
@@ -359,6 +508,8 @@ function showPaymentError(message) {
 }
 
 function showPaymentSuccess(booking) {
+  stopPaymentCountdown();
+  paymentDeadline = null;
   paymentError.hidden = true;
 
   paymentSuccess.replaceChildren(
@@ -379,6 +530,8 @@ function showPaymentSuccess(booking) {
   paymentSuccess.hidden = false;
   payButton.disabled = true;
   payButton.textContent = 'Payment complete';
+  closeCheckoutButton.disabled = false;
+  closeCheckoutButton.textContent = 'Back to event';
 
   const cardInputs = paymentForm.querySelectorAll('input');
 
@@ -386,6 +539,8 @@ function showPaymentSuccess(booking) {
     input.disabled = true;
   }
 }
+
+closeCheckoutButton.addEventListener('click', closeCheckout);
 
 paymentForm.addEventListener('submit', async (event) => {
   event.preventDefault();
@@ -395,6 +550,11 @@ paymentForm.addEventListener('submit', async (event) => {
       'No active booking was found. Please book again.'
     );
 
+    return;
+  }
+
+  if (!Number.isFinite(paymentDeadline) || Date.now() >= paymentDeadline) {
+    void expirePaymentWindow();
     return;
   }
 
@@ -414,26 +574,45 @@ paymentForm.addEventListener('submit', async (event) => {
 
   paymentError.hidden = true;
   paymentSuccess.hidden = true;
+  paymentIsProcessing = true;
   payButton.disabled = true;
   payButton.textContent = 'Processing...';
+  closeCheckoutButton.disabled = true;
 
   try {
     const booking = await pay(currentBooking.reference, { outcome });
 
+    paymentIsProcessing = false;
     currentBooking = booking;
     showPaymentSuccess(booking);
   } catch (error) {
+    paymentIsProcessing = false;
+
+    if (error.code === 'BOOKING_EXPIRED' || Date.now() >= paymentDeadline) {
+      void expirePaymentWindow();
+      return;
+    }
+
     showPaymentError(
       error.message || 'Payment failed. Please try again.'
     );
 
     payButton.disabled = false;
     payButton.textContent = 'Retry payment';
+    closeCheckoutButton.disabled = false;
+  }
+});
+
+window.addEventListener('pagehide', stopPaymentCountdown);
+
+window.addEventListener('pageshow', (event) => {
+  if (event.persisted && currentBooking?.status === 'pending') {
+    void closeCheckout();
   }
 });
 
 async function initializeEventPage() {
-  if (!eventId) {
+  if (!eventId && !bookingReference) {
     showEventError(
       'No event was selected. Please choose an event first.'
     );
@@ -442,8 +621,59 @@ async function initializeEventPage() {
   }
 
   try {
-    const event = await getEvent(eventId);
+    if (bookingReference && !getToken()) {
+      const returnTo =
+        window.location.pathname + window.location.search;
+
+      window.location.href =
+        `/login.html?returnTo=${encodeURIComponent(returnTo)}`;
+      return;
+    }
+
+    const booking = bookingReference
+      ? await getBooking(bookingReference)
+      : null;
+
+    if (booking && booking.status !== 'pending') {
+      if (booking.event?.id) {
+        const event = await getEvent(booking.event.id);
+        displayEvent(event);
+        returnToEvent(
+          'This booking is no longer awaiting payment. Please check My tickets.'
+        );
+      } else {
+        showEventError('This booking is no longer awaiting payment.');
+      }
+
+      return;
+    }
+
+    const resolvedEventId = eventId || booking?.event?.id;
+
+    if (!resolvedEventId) {
+      showEventError('The event for this booking could not be found.');
+      return;
+    }
+
+    const event = await getEvent(resolvedEventId);
+
+    if (booking && booking.event?.id !== event.id) {
+      showEventError('This booking does not belong to the selected event.');
+      return;
+    }
+
     displayEvent(event);
+
+    if (booking) {
+      if (!booking.tier) {
+        showEventError('Ticket details for this booking could not be found.');
+        return;
+      }
+
+      currentBooking = booking;
+      paymentDeadline = Date.parse(booking.holdUntil);
+      showCheckout(booking.tier, booking);
+    }
   } catch (error) {
     showEventError(
       error.message || 'The requested event could not be found.'

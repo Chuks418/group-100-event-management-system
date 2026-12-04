@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { DomainError } from '../domain/errors.js';
+import { PAYMENT_HOLD_MINUTES } from '../config.js';
 
-const DEFAULT_HOLD_MINUTES = 15;
+const DEFAULT_HOLD_MINUTES = PAYMENT_HOLD_MINUTES;
 const DEFAULT_OFFER_MINUTES = 10;
 
 export function createMaintenanceJob(

@@ -27,7 +27,7 @@ function NavBar() {
           to="/"
           sx={{ color: 'inherit', textDecoration: 'none', mr: 2 }}
         >
-          Event Tickets
+          Event<span style={{ color: '#A9E3D8' }}>Hub</span>
         </Typography>
         {user && LINKS[user.role]?.map((link) => (
           <Button key={link.to} color="inherit" component={RouterLink} to={link.to}>

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   Alert,
   Box,
@@ -16,8 +16,7 @@ import {
 } from '@mui/material';
 import EventCard from '../components/EventCard.jsx';
 import { useEvents } from '../hooks/useEvents.js';
-
-const CITIES = ['Lagos', 'Abuja', 'Ibadan', 'Port Harcourt'];
+import { listEvents } from '../api/api.js';
 
 // One place decides what the results area shows: loading, error, empty or the list.
 function Results({ events, total, status, error, hasMore, loadMore, loadingMore, loadMoreError }) {
@@ -75,7 +74,19 @@ export default function Home() {
   const [city, setCity] = useState('');
   const [sort, setSort] = useState('date');
   const [onlyAvailable, setOnlyAvailable] = useState(false);
-  const list = useEvents({ q, city, onlyAvailable, sort });
+  const [maxPrice, setMaxPrice] = useState('');
+  const [cities, setCities] = useState([]);
+  const maxPriceCents = maxPrice === '' ? undefined : Math.round(Number(maxPrice) * 100);
+  const list = useEvents({ q, city, onlyAvailable, sort, maxPriceCents });
+
+  useEffect(() => {
+    listEvents({ limit: 100 })
+      .then(({ events }) => {
+        setCities([...new Set((events ?? []).map((event) => event.city).filter(Boolean))]
+          .sort((a, b) => a.localeCompare(b)));
+      })
+      .catch(() => setCities([]));
+  }, []);
 
   return (
     <Stack spacing={3}>
@@ -94,13 +105,21 @@ export default function Home() {
           <InputLabel id="city-label">City</InputLabel>
           <Select labelId="city-label" label="City" value={city} onChange={(e) => setCity(e.target.value)}>
             <MenuItem value="">All cities</MenuItem>
-            {CITIES.map((c) => (
+            {cities.map((c) => (
               <MenuItem key={c} value={c}>
                 {c}
               </MenuItem>
             ))}
           </Select>
         </FormControl>
+        <TextField
+          label="Maximum price (₦)"
+          type="number"
+          value={maxPrice}
+          onChange={(e) => setMaxPrice(e.target.value)}
+          sx={{ minWidth: 170 }}
+          slotProps={{ htmlInput: { min: 0 } }}
+        />
         <FormControl sx={{ minWidth: 170 }}>
           <InputLabel id="sort-label">Sort by</InputLabel>
           <Select labelId="sort-label" label="Sort by" value={sort} onChange={(e) => setSort(e.target.value)}>

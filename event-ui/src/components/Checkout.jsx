@@ -21,19 +21,24 @@ export default function Checkout({ booking, event, onRestart }) {
   const [paid, setPaid] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const seconds = useCountdown(booking.holdUntil);
-  const expired = seconds === 0;
+  const [serverExpired, setServerExpired] = useState(false);
+  const seconds = useCountdown(booking.holdUntil, booking.createdAt);
+  const expired = seconds === 0 || serverExpired;
   const tier = event.tiers.find((t) => t.id === booking.tierId);
 
   async function handlePay(e) {
     e.preventDefault();
+    if (expired) return;
     setBusy(true);
     setError('');
     try {
       setPaid(await pay(booking.reference, token));
     } catch (err) {
-      // A declined card keeps the booking pending, so the user can try again.
-      setError(err.status === 402 ? 'Card declined. Choose another card or try again.' : err.message);
+      if (err.code === 'BOOKING_EXPIRED') {
+        setServerExpired(true);
+      } else {
+        setError(err.status === 402 ? 'Card declined. Choose another card or try again.' : err.message);
+      }
       setBusy(false);
     }
   }
@@ -59,6 +64,24 @@ export default function Checkout({ booking, event, onRestart }) {
     );
   }
 
+  if (expired) {
+    return (
+      <Stack spacing={2} sx={{ maxWidth: 560 }}>
+        <Alert severity="warning">
+          Your 5-minute payment window has ended. The payment page is closed and the ticket hold has expired.
+        </Alert>
+        <Stack direction="row" spacing={1}>
+          <Button variant="contained" onClick={onRestart}>
+            Start booking again
+          </Button>
+          <Button component={RouterLink} to="/" variant="outlined">
+            Back to events
+          </Button>
+        </Stack>
+      </Stack>
+    );
+  }
+
   return (
     <Paper variant="outlined" component="form" onSubmit={handlePay} sx={{ p: 3, maxWidth: 560 }}>
       <Stack spacing={3}>
@@ -66,15 +89,9 @@ export default function Checkout({ booking, event, onRestart }) {
           Checkout · {booking.quantity} × {tier.name}
         </Typography>
 
-        {expired ? (
-          <Alert severity="warning" action={<Button color="inherit" onClick={onRestart}>Start again</Button>}>
-            Your hold has ended.
-          </Alert>
-        ) : (
-          <Typography role="timer" color="text.secondary">
-            Seats held for {formatCountdown(seconds)}
-          </Typography>
-        )}
+        <Typography role="timer" aria-live="polite" color="text.secondary" fontWeight={700}>
+          Time remaining to complete payment: {formatCountdown(seconds)}
+        </Typography>
 
         <FormControl>
           <FormLabel id="card-label">Test card</FormLabel>

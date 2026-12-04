@@ -1203,6 +1203,10 @@ staffB = await createTestAccount(
     assert.equal(result.data.tierId, tier.id);
     assert.equal(result.data.quantity, 1);
     assert.ok(result.data.reference);
+    assert.equal(
+      Date.parse(result.data.holdUntil) - Date.parse(result.data.createdAt),
+      5 * 60 * 1000,
+    );
   });
 
   it('rejects acceptance of an expired waitlist offer', async () => {
@@ -1285,6 +1289,55 @@ staffB = await createTestAccount(
   });
 
   // Build 9: QR ticket check-in
+
+  it('returns an authoritative five-minute payment deadline from the booking API', async () => {
+    const { tier } = await createPublishedEvent();
+    const result = await createBooking(tier.id);
+
+    assert.equal(result.status, 201);
+    assert.equal(
+      Date.parse(result.data.holdUntil) - Date.parse(result.data.createdAt),
+      5 * 60 * 1000,
+    );
+  });
+
+  it('expires a pending booking at the payment deadline and releases its seats', async () => {
+    const { tier } = await createPublishedEvent({ capacity: 1 });
+    const booking = await createBooking(tier.id);
+    const expiredAt = new Date(Date.now() - 6 * 60 * 1000).toISOString();
+
+    db.prepare(
+      'UPDATE bookings SET created_at = ? WHERE reference = ?',
+    ).run(expiredAt, booking.data.reference);
+
+    const result = await request(
+      `/api/bookings/${booking.data.reference}/pay`,
+      { method: 'POST', token: attendeeA.token },
+    );
+
+    assert.equal(result.status, 409);
+    assert.equal(result.data.error.code, 'BOOKING_EXPIRED');
+    assert.equal(
+      (await repository.findBookingByReference(booking.data.reference)).status,
+      'cancelled',
+    );
+    assert.equal((await repository.findTierById(tier.id)).sold, 0);
+  });
+
+  it('includes a signed QR payload in paid bookings returned by the API', async () => {
+    const { tier } = await createPublishedEvent();
+    const booking = await createPaidBooking(tier.id);
+    const result = await request('/api/bookings', {
+      token: attendeeA.token,
+    });
+
+    assert.equal(result.status, 200);
+    const listedBooking = result.data.find(
+      (item) => item.reference === booking.reference,
+    );
+    assert.equal(listedBooking.ticketToken, booking.ticketToken);
+    assert.equal(typeof listedBooking.ticketToken, 'string');
+  });
 
   it('allows staff to check in a valid paid ticket', async () => {
     const { event, tier } = await createPublishedEvent();

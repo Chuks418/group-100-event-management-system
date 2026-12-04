@@ -74,7 +74,13 @@ export default function Staff() {
       setSuccess('Ticket validated successfully. Admission approved.');
       setTicketToken('');
     } catch (err) {
-      setError(err.message);
+      if (err.code === 'DUPLICATE_CHECKIN' && err.details?.checkedInAt) {
+        setError(
+          `${err.message} First used: ${new Date(err.details.checkedInAt).toLocaleString('en-NG')}`,
+        );
+      } else {
+        setError(err.message);
+      }
     } finally {
       setSubmitting(false);
     }

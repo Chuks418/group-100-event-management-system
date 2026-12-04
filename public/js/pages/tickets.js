@@ -3,7 +3,6 @@ import {
   cancelBooking,
   getCurrentUser,
   getRefundPreview,
-  pay,
   listWaitlistOffers,
   listWaitlistEntries,
   acceptWaitlistOffer,
@@ -219,33 +218,20 @@ function createBookingCard(booking) {
   }
 
   if (booking.status === 'pending') {
-  const payButton = createElement(
-    'button',
+  const payLink = createElement(
+    'a',
     'button button-primary',
     'Pay now'
   );
 
-  payButton.type = 'button';
-
-  payButton.addEventListener('click', async () => {
-    payButton.disabled = true;
-    payButton.textContent = 'Processing payment...';
-
-    try {
-      await pay(booking.reference);
-
-      showMessage(
-        'Payment successful! Your booking is confirmed.',
-        'success'
-      );
-
-      await loadTickets();
-    } catch (error) {
-      showMessage(error.message);
-      payButton.disabled = false;
-      payButton.textContent = 'Pay now';
-    }
-  });
+  if (booking.event?.id) {
+    payLink.href =
+      `/events.html?id=${encodeURIComponent(booking.event.id)}` +
+      `&booking=${encodeURIComponent(booking.reference)}`;
+  } else {
+    payLink.setAttribute('aria-disabled', 'true');
+    payLink.tabIndex = -1;
+  }
 
   const cancelButton = createElement(
     'button',
@@ -276,7 +262,7 @@ function createBookingCard(booking) {
     }
   });
 
-  actions.append(payButton, cancelButton);
+  actions.append(payLink, cancelButton);
 }
 
   if (booking.status === 'paid') {

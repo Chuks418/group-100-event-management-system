@@ -9,10 +9,6 @@ import {
   SESSION_EXPIRED,
 } from './session.js';
 
-const HOLD_SECONDS = 10 * 60;
-
-// The server does not send holdUntil, so we work it out.
-
 async function request(path, { method = 'GET', body } = {}) {
   const token = loadSession()?.token;
 
@@ -66,24 +62,15 @@ async function request(path, { method = 'GET', body } = {}) {
 
     throw Object.assign(
       new Error(message),
-      { status: response.status, code },
+      {
+        status: response.status,
+        code,
+        details: data?.error?.details ?? {},
+      },
     );
   }
 
   return data;
-}
-
-function withHold(booking) {
-  const created = new Date(
-    booking.createdAt ?? Date.now(),
-  ).getTime();
-
-  return {
-    ...booking,
-    holdUntil:
-      booking.holdUntil ??
-      new Date(created + HOLD_SECONDS * 1000).toISOString(),
-  };
 }
 
 // --------------------------------------------------
@@ -164,12 +151,10 @@ export function getEvent(id) {
 // --------------------------------------------------
 
 export async function createBooking({ tierId, quantity }) {
-  const booking = await request('/api/bookings', {
+  return request('/api/bookings', {
     method: 'POST',
     body: { tierId, quantity },
   });
-
-  return withHold(booking);
 }
 
 // React sends tok_success or tok_declined.
@@ -177,15 +162,13 @@ export async function createBooking({ tierId, quantity }) {
 // payment gateway outcomes.
 
 export async function pay(reference, paymentToken) {
-  const booking = await request(
+  return request(
     `/api/bookings/${encodeURIComponent(reference)}/pay`,
     {
       method: 'POST',
       body: { paymentToken },
     },
   );
-
-  return withHold(booking);
 }
 
 // GET /api/bookings
@@ -194,10 +177,47 @@ export async function pay(reference, paymentToken) {
 
 export async function listMyBookings() {
   const result = await request('/api/bookings');
+  const bookings = Array.isArray(result) ? result : result.bookings;
 
-  return Array.isArray(result)
-    ? { bookings: result }
-    : result;
+  return {
+    ...(Array.isArray(result) ? {} : result),
+    bookings: bookings ?? [],
+  };
+}
+
+export function cancelBooking(reference) {
+  return request(
+    `/api/bookings/${encodeURIComponent(reference)}/cancel`,
+    { method: 'POST' },
+  );
+}
+
+export function getRefundPreview(reference) {
+  return request(
+    `/api/bookings/${encodeURIComponent(reference)}/refund-preview`,
+  );
+}
+
+export function joinWaitlist({ tierId, quantity }) {
+  return request('/api/waitlist', {
+    method: 'POST',
+    body: { tierId, quantity },
+  });
+}
+
+export function listWaitlistOffers() {
+  return request('/api/waitlist/offers');
+}
+
+export function listWaitlistEntries() {
+  return request('/api/waitlist/entries');
+}
+
+export function acceptWaitlistOffer(offerId) {
+  return request(
+    `/api/waitlist/offers/${encodeURIComponent(offerId)}/accept`,
+    { method: 'POST' },
+  );
 }
 
 // --------------------------------------------------

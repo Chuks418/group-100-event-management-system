@@ -3,9 +3,9 @@ import { newId, newReference } from '../domain/ids.js';
 import { DomainError } from '../domain/errors.js';
 import { assertTransition } from '../domain/bookingStateMachine.js';
 import { calculateRefund } from '../domain/refundPolicy.js';
+import { PAYMENT_HOLD_MINUTES } from '../config.js';
 
 const MAX_TICKETS_PER_BOOKING = 10;
-const BOOKING_HOLD_MINUTES = 15;
 
 export function createBookingService(
   repository,
@@ -14,12 +14,17 @@ export function createBookingService(
     clock = { now: () => new Date() },
     onSeatsReleased = async () => {},
     createTicketToken = null,
+    holdMinutes = PAYMENT_HOLD_MINUTES,
   } = {},
 ) {
   if (!repository || !paymentGateway) {
     throw new TypeError(
       'A booking repository and payment gateway are required',
     );
+  }
+
+  if (!Number.isFinite(holdMinutes) || holdMinutes <= 0) {
+    throw new TypeError('Payment hold duration must be positive');
   }
 
   async function notifySeatsReleased(tierId) {
@@ -103,11 +108,18 @@ export function createBookingService(
   }
 
   async function enrichBooking(booking) {
+    const holdUntil = booking.status === 'pending'
+      ? new Date(
+          new Date(booking.createdAt).getTime() +
+            holdMinutes * 60 * 1000,
+        ).toISOString()
+      : null;
     const tier = await repository.findTierById(booking.tierId);
 
     if (!tier) {
       return {
         ...booking,
+        holdUntil,
         tier: null,
         event: null,
         ticketToken:
@@ -123,6 +135,7 @@ export function createBookingService(
 
     return {
       ...booking,
+      holdUntil,
       tier,
       event: event ?? null,
       ticketToken:
@@ -266,7 +279,7 @@ export function createBookingService(
 
       const holdExpiry =
         new Date(booking.createdAt).getTime() +
-        BOOKING_HOLD_MINUTES * 60 * 1000;
+        holdMinutes * 60 * 1000;
 
       if (clock.now().getTime() >= holdExpiry) {
         await releaseBookingSeats(

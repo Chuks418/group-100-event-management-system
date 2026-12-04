@@ -12,8 +12,9 @@ const reducedMotionStyles = {
 
 export const theme = createTheme({
   palette: {
-    primary: { main: '#0B7A41' },
-    background: { default: '#EEF2F1' },
+    primary: { main: '#4C35BB' },
+    secondary: { main: '#08645F' },
+    background: { default: '#EEF2F1', paper: '#FFFFFF' },
   },
   shape: { borderRadius: 12 },
   typography: {
