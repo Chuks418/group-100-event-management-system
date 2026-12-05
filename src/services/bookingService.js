@@ -5,7 +5,6 @@ import { assertTransition } from '../domain/bookingStateMachine.js';
 import { calculateRefund } from '../domain/refundPolicy.js';
 import { PAYMENT_HOLD_MINUTES } from '../config.js';
 
-const MAX_TICKETS_PER_BOOKING = 10;
 
 export function createBookingService(
   repository,
@@ -151,14 +150,10 @@ export function createBookingService(
         throw new DomainError('VALIDATION', 'User ID is required');
       }
 
-      if (
-        !Number.isInteger(quantity) ||
-        quantity < 1 ||
-        quantity > MAX_TICKETS_PER_BOOKING
-      ) {
+      if (!Number.isInteger(quantity) || quantity < 1) {
         throw new DomainError(
           'VALIDATION',
-          `Quantity must be a whole number between 1 and ${MAX_TICKETS_PER_BOOKING}`,
+          'Quantity must be a positive whole number',
         );
       }
 
@@ -231,7 +226,7 @@ export function createBookingService(
       if (booking.userId !== userId) {
         throw new DomainError(
           'FORBIDDEN',
-          'You cannot view another user’s booking',
+          'You cannot view another userâ€™s booking',
         );
       }
 
@@ -266,7 +261,7 @@ export function createBookingService(
       if (booking.userId !== userId) {
         throw new DomainError(
           'FORBIDDEN',
-          'You cannot pay for another user’s booking',
+          'You cannot pay for another userâ€™s booking',
         );
       }
 
@@ -356,7 +351,7 @@ export function createBookingService(
       if (booking.userId !== userId) {
         throw new DomainError(
           'FORBIDDEN',
-          'You cannot view another user’s booking',
+          'You cannot view another userâ€™s booking',
         );
       }
 
@@ -394,7 +389,7 @@ export function createBookingService(
       if (booking.userId !== userId) {
         throw new DomainError(
           'FORBIDDEN',
-          'You cannot cancel another user’s booking',
+          'You cannot cancel another userâ€™s booking',
         );
       }
 

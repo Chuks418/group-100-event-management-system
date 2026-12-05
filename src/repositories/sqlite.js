@@ -52,6 +52,7 @@ function mapUser(row) {
 
   return {
     id: row.id,
+    name: row.name ?? '',
     email: row.email,
     passwordHash: row.password_hash,
     role: row.role,
@@ -164,6 +165,7 @@ export function createSqliteRepository(db) {
         refunded_at = excluded.refunded_at,
         checked_in_at = excluded.checked_in_at
     `),
+
     findBookingByReference: db.prepare(
       'SELECT * FROM bookings WHERE reference = ?',
     ),
@@ -193,6 +195,7 @@ export function createSqliteRepository(db) {
       WHERE reference = ?
         AND status = ?
     `),
+
     checkInBooking: db.prepare(`
       UPDATE bookings
       SET status = 'checked_in', checked_in_at = ?
@@ -205,6 +208,12 @@ export function createSqliteRepository(db) {
           WHERE ticket_tiers.id = bookings.tier_id
             AND ticket_tiers.event_id = ?
         )
+        AND EXISTS (
+          SELECT 1
+          FROM staff_event_assignments
+          WHERE staff_event_assignments.staff_id = ?
+            AND staff_event_assignments.event_id = ?
+        )
     `),
 
     // Users
@@ -214,20 +223,34 @@ export function createSqliteRepository(db) {
       ON CONFLICT(id) DO NOTHING
     `),
     createUser: db.prepare(`
-      INSERT INTO users (id, email, password_hash, role, created_at)
-      VALUES (?, ?, ?, ?, ?)
+      INSERT INTO users (id, name, email, password_hash, role, created_at)
+      VALUES (?, ?, ?, ?, ?, ?)
     `),
     findUserByEmail: db.prepare(
       'SELECT * FROM users WHERE email = ? COLLATE NOCASE',
     ),
     findUserById: db.prepare('SELECT * FROM users WHERE id = ?'),
 
+    // Staff Event Assignments
+    createStaffEventAssignment: db.prepare(`
+      INSERT INTO staff_event_assignments (
+        staff_id, event_id, assigned_at
+      )
+      VALUES (?, ?, ?)
+    `),
+    findStaffEventAssignment: db.prepare(`
+      SELECT staff_id, event_id, assigned_at
+      FROM staff_event_assignments
+      WHERE staff_id = ?
+        AND event_id = ?
+    `),
+
     // Waitlist Entries & Offers
     createWaitlistEntry: db.prepare(`
       INSERT INTO waitlist_entries (
-        id, tier_id, user_id, quantity, status, created_at
+        id, tier_id, user_id, quantity, remaining_quantity, status, created_at
       )
-      VALUES (?, ?, ?, ?, 'waiting', ?)
+      VALUES (?, ?, ?, ?, ?, 'waiting', ?)
     `),
     findActiveWaitlistEntry: db.prepare(`
       SELECT *
@@ -263,6 +286,7 @@ export function createSqliteRepository(db) {
         w.tier_id,
         w.user_id,
         w.quantity,
+        w.remaining_quantity,
         w.status,
         w.created_at,
         t.name AS tier_name,
@@ -280,6 +304,18 @@ export function createSqliteRepository(db) {
       SET status = ?
       WHERE id = ?
         AND status = ?
+    `),
+    applyWaitlistOfferAcceptance: db.prepare(`
+      UPDATE waitlist_entries
+      SET
+        remaining_quantity = remaining_quantity - ?,
+        status = CASE
+          WHEN remaining_quantity - ? > 0 THEN 'waiting'
+          ELSE 'accepted'
+        END
+      WHERE id = ?
+        AND status = 'offered'
+        AND remaining_quantity >= ?
     `),
     createWaitlistOffer: db.prepare(`
       INSERT INTO waitlist_offers (
@@ -473,21 +509,24 @@ export function createSqliteRepository(db) {
 
       return mapBooking(statements.findBookingByReference.get(reference));
     },
-
     async findBookingByReference(reference) {
       return mapBooking(statements.findBookingByReference.get(reference));
     },
 
-    async checkInBooking(reference, eventId, checkedInAt) {
+    async checkInBooking(reference, eventId, staffId, checkedInAt) {
       const result = statements.checkInBooking.run(
         checkedInAt,
         reference,
+        eventId,
+        staffId,
         eventId,
       );
 
       if (result.changes !== 1) return null;
 
-      return mapBooking(statements.findBookingByReference.get(reference));
+      return mapBooking(
+        statements.findBookingByReference.get(reference),
+      );
     },
 
     async findBookingById(bookingId) {
@@ -512,6 +551,7 @@ export function createSqliteRepository(db) {
         entry.tierId,
         entry.userId,
         entry.quantity,
+        entry.remainingQuantity ?? entry.quantity,
         entry.createdAt,
       );
 
@@ -538,6 +578,7 @@ export function createSqliteRepository(db) {
         tierId: row.tier_id,
         userId: row.user_id,
         quantity: row.quantity,
+        remainingQuantity: row.remaining_quantity,
         status: row.status,
         createdAt: row.created_at,
         tierName: row.tier_name,
@@ -551,26 +592,41 @@ export function createSqliteRepository(db) {
         const entry = statements.findNextWaitingEntry.get(tierId);
         if (!entry) return null;
 
+        const tier = statements.findTierById.get(tierId);
+        if (!tier) return null;
+
+        const availableQuantity = tier.capacity - tier.sold;
+        const offerQuantity = Math.min(
+          availableQuantity,
+          entry.remaining_quantity,
+        );
+
+        if (offerQuantity < 1) return null;
+
         const tierUpdate = statements.reserveTierSeats.run(
-          entry.quantity,
+          offerQuantity,
           tierId,
-          entry.quantity,
+          offerQuantity,
         );
 
         if (tierUpdate.changes !== 1) return null;
 
-        statements.updateWaitlistEntryStatus.run(
+        const entryUpdate = statements.updateWaitlistEntryStatus.run(
           'offered',
           entry.id,
           'waiting',
         );
+
+        if (entryUpdate.changes !== 1) {
+          throw new Error('Could not update waitlist entry status.');
+        }
 
         statements.createWaitlistOffer.run(
           offerId,
           entry.id,
           entry.tier_id,
           entry.user_id,
-          entry.quantity,
+          offerQuantity,
           createdAt,
           expiresAt,
         );
@@ -580,14 +636,13 @@ export function createSqliteRepository(db) {
           entryId: entry.id,
           tierId: entry.tier_id,
           userId: entry.user_id,
-          quantity: entry.quantity,
+          quantity: offerQuantity,
           status: 'offered',
           createdAt,
           expiresAt,
         };
       });
     },
-
     async listExpiredWaitlistOffers(now) {
       return statements.listExpiredWaitlistOffers.all(now);
     },
@@ -603,11 +658,15 @@ export function createSqliteRepository(db) {
         );
         if (offerUpdate.changes !== 1) return null;
 
-        statements.updateWaitlistEntryStatus.run(
+        const entryUpdate = statements.updateWaitlistEntryStatus.run(
           'expired',
           offer.entry_id,
           'offered',
         );
+
+        if (entryUpdate.changes !== 1) {
+          throw new Error('Could not return expired waitlist entry to waiting.');
+        }
 
         const release = statements.releaseTierSeats.run(
           offer.quantity,
@@ -622,7 +681,6 @@ export function createSqliteRepository(db) {
         return offer;
       });
     },
-
     async acceptWaitlistOffer(offerId, userId, booking, now) {
       return withTransaction(() => {
         const offer = statements.findWaitlistOfferById.get(offerId, userId);
@@ -634,13 +692,25 @@ export function createSqliteRepository(db) {
           return { accepted: false, expired: true };
         }
 
-        statements.updateWaitlistOfferStatus.run('accepted', offerId);
-        statements.updateWaitlistEntryStatus.run(
+        const offerUpdate = statements.updateWaitlistOfferStatus.run(
           'accepted',
-          offer.entry_id,
-          'offered',
+          offerId,
         );
 
+        if (offerUpdate.changes !== 1) {
+          return { accepted: false };
+        }
+
+        const entryUpdate = statements.applyWaitlistOfferAcceptance.run(
+          offer.quantity,
+          offer.quantity,
+          offer.entry_id,
+          offer.quantity,
+        );
+
+        if (entryUpdate.changes !== 1) {
+          throw new Error('Could not apply accepted waitlist quantity.');
+        }
         statements.saveUser.run(booking.userId);
 
         statements.saveBooking.run(
@@ -677,6 +747,7 @@ export function createSqliteRepository(db) {
     async createUser(user) {
       statements.createUser.run(
         user.id,
+        user.name ?? '',
         user.email,
         user.passwordHash,
         user.role,
@@ -692,6 +763,23 @@ export function createSqliteRepository(db) {
 
     async findUserById(userId) {
       return mapUser(statements.findUserById.get(userId));
+    },
+
+    // Staff Event Assignments
+    async assignStaffToEvent(staffId, eventId, assignedAt) {
+      statements.createStaffEventAssignment.run(
+        staffId,
+        eventId,
+        assignedAt,
+      );
+
+      return { staffId, eventId, assignedAt };
+    },
+
+    async isStaffAssignedToEvent(staffId, eventId) {
+      return Boolean(
+        statements.findStaffEventAssignment.get(staffId, eventId),
+      );
     },
   };
 }
