@@ -8,90 +8,57 @@ const currentDirectory = dirname(fileURLToPath(import.meta.url));
 
 const databasePath = join(currentDirectory, '../../data/ticketing.db');
 
-function migrateUsersTable(db) {
-  const columns = db.prepare(
-    'PRAGMA table_info(users)'
-  ).all();
+function ensureColumns(db, tableName, columnDefinitions) {
+  const columns = db.prepare(`PRAGMA table_info(${tableName})`).all();
+  const existingColumns = new Set(columns.map((column) => column.name));
 
-  const existingColumns = new Set(
-    columns.map((column) => column.name)
-  );
-
-  if (!existingColumns.has('email')) {
-    db.exec('ALTER TABLE users ADD COLUMN email TEXT');
+  for (const [columnName, definition] of Object.entries(columnDefinitions)) {
+    if (!existingColumns.has(columnName)) {
+      db.exec(`ALTER TABLE ${tableName} ADD COLUMN ${columnName} ${definition}`);
+    }
   }
+}
 
-  if (!existingColumns.has('password_hash')) {
-    db.exec('ALTER TABLE users ADD COLUMN password_hash TEXT');
-  }
-
-  if (!existingColumns.has('role')) {
-    db.exec(`
-      ALTER TABLE users
-      ADD COLUMN role TEXT NOT NULL DEFAULT 'attendee'
-      CHECK (role IN ('attendee', 'organizer', 'staff'))
-    `);
-  }
-
-  if (!existingColumns.has('created_at')) {
-    db.exec('ALTER TABLE users ADD COLUMN created_at TEXT');
-  }
+function migrateDatabase(db) {
+  ensureColumns(db, 'users', {
+    email: 'TEXT',
+    password_hash: 'TEXT',
+    role: "TEXT NOT NULL DEFAULT 'attendee' CHECK (role IN ('attendee', 'organizer', 'staff'))",
+    created_at: 'TEXT',
+  });
 
   db.exec(`
     CREATE UNIQUE INDEX IF NOT EXISTS users_email_unique
     ON users(email COLLATE NOCASE)
     WHERE email IS NOT NULL
   `);
-}
 
-function migrateBookingsTable(db) {
-  const columns = db.prepare(
-    'PRAGMA table_info(bookings)'
-  ).all();
+  ensureColumns(db, 'events', {
+    image_url: 'TEXT',
+  });
 
-  const existingColumns = new Set(
-    columns.map((column) => column.name)
-  );
+  ensureColumns(db, 'ticket_tiers', {
+    description: "TEXT NOT NULL DEFAULT ''",
+    image_url: 'TEXT',
+  });
 
-  if (!existingColumns.has('refund_cents')) {
-    db.exec(`
-      ALTER TABLE bookings
-      ADD COLUMN refund_cents INTEGER NOT NULL DEFAULT 0
-    `);
-  }
-
-  if (!existingColumns.has('refunded_at')) {
-    db.exec(`
-      ALTER TABLE bookings
-      ADD COLUMN refunded_at TEXT
-    `);
-  }
-
-  if (!existingColumns.has('checked_in_at')) {
-    db.exec(`
-      ALTER TABLE bookings
-      ADD COLUMN checked_in_at TEXT
-    `);
-  }
+  ensureColumns(db, 'bookings', {
+    refund_cents: 'INTEGER NOT NULL DEFAULT 0',
+    refunded_at: 'TEXT',
+    checked_in_at: 'TEXT',
+  });
 }
 
 export function createDatabase() {
   mkdirSync(dirname(databasePath), { recursive: true });
 
   const db = new DatabaseSync(databasePath);
-
   db.exec('PRAGMA foreign_keys = ON');
 
-  const schema = readFileSync(
-    join(currentDirectory, 'schema.sql'),
-    'utf8',
-  );
-
+  const schema = readFileSync(join(currentDirectory, 'schema.sql'), 'utf8');
   db.exec(schema);
 
-  migrateUsersTable(db);
-
-  migrateBookingsTable(db);
+  migrateDatabase(db);
 
   return db;
 }

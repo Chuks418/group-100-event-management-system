@@ -1,9 +1,10 @@
-
 export function createMockPaymentGateway() {
   const refunds = new Map();
-
+  const charges = new Map()
   return {
-    async charge({ amountCents, outcome = 'success' }) {
+
+    // INTRODUCE IDEMPOTENCY......SAME KEY DOES NOT CHARGE TWICE
+    async charge({ amountCents, outcome = 'success', idempotencyKey }) {
       if (!Number.isInteger(amountCents) || amountCents < 0) {
         throw new TypeError('A valid amount in whole cents is required');
       }
@@ -20,11 +21,26 @@ export function createMockPaymentGateway() {
         };
       }
 
-      return {
+      // IDEMPTENCY CHECK
+      if(idempotencyKey !== undefined && charges.has(idempotencyKey)){
+        return charges.get(idempotencyKey)
+      }
+
+      const charge = {
         success: true,
         transactionId: `MOCK-${Date.now()}`,
-        amountCents,
+        amountCents
       };
+
+      if(idempotencyKey !== undefined) charges.set(idempotencyKey, charge)
+
+        return charge;
+
+      // return {
+      //   success: true,
+      //   transactionId: `MOCK-${Date.now()}`,
+      //   amountCents,
+      // };
     },
 
     async refund({ chargeId, amountCents }) {

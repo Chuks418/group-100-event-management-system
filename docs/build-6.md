@@ -46,7 +46,7 @@ step). Read README.md, docs/user-stories.md, docs/build-6.md and
 docs/api-examples.md before you write anything.
 
 1. public/index.html: browse events, with search, a city filter, a maximum
-   price and a sort menu. public/event.html: one event, its tiers, a quantity
+   price and a sort menu. public/events.html: one event, its tiers, a quantity
    picker, and checkout.
 
 2. public/js/ui.js with a small el(tag, props, children) helper that builds

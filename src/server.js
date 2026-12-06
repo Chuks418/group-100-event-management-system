@@ -14,8 +14,14 @@ import { PORT } from './config.js';
 import { createMaintenanceJob } from './jobs/maintenance.js';
 import { createWaitlistService } from './services/waitlistService.js';
 import { createTicketToken } from './lib/ticketToken.js';
+import { createToken } from './lib/token.js';
 
 export function startServer(port = PORT) {
+
+  // CHECK FOR THE ENV VALUES BEFORE RUNNING THE APP
+
+  createToken({id: 'startup-check', email: 'x@x.x', role: 'attendant'});
+  createTicketToken('STARTUP-CHECK')
   const db = createDatabase();
 
   const repository = createSqliteRepository(db);

@@ -15,6 +15,7 @@ CREATE TABLE IF NOT EXISTS events (
   city TEXT NOT NULL,
   venue TEXT NOT NULL DEFAULT '',
   starts_at TEXT NOT NULL,
+  image_url TEXT,
   status TEXT NOT NULL DEFAULT 'draft'
     CHECK (status IN ('draft', 'published')),
   FOREIGN KEY (organizer_id) REFERENCES users(id)
@@ -28,6 +29,8 @@ CREATE TABLE IF NOT EXISTS ticket_tiers (
     CHECK (price_cents >= 0),
   capacity INTEGER NOT NULL
     CHECK (capacity > 0),
+  description TEXT NOT NULL DEFAULT '',
+  image_url TEXT,
   sold INTEGER NOT NULL DEFAULT 0
     CHECK (sold >= 0 AND sold <= capacity),
   FOREIGN KEY (event_id) REFERENCES events(id)

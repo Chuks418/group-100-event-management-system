@@ -111,7 +111,9 @@ export function createBookingService(
         tier: null,
         event: null,
         ticketToken:
-          booking.status === 'paid' && createTicketToken
+        // CHECKING BOOKING STATUS IF ITS ALREADY CHECKED_IN
+
+          (booking.status === 'paid' || booking.status === 'checked_in') && createTicketToken
             ? createTicketToken(booking.reference, booking.createdAt)
             : null,
       };
@@ -124,7 +126,7 @@ export function createBookingService(
       tier,
       event: event ?? null,
       ticketToken:
-        booking.status === 'paid' && createTicketToken
+        (booking.status === 'paid' || booking.status === 'checked_in' ) && createTicketToken
           ? createTicketToken(booking.reference, booking.createdAt)
           : null,
     };
@@ -279,9 +281,11 @@ export function createBookingService(
         );
       }
 
+      // MAKING SURE SAME TICKET IS NOT PAID FOR TWICE
       const payment = await paymentGateway.charge({
         amountCents: booking.amountCents,
         outcome,
+        idempotencyKey: booking.reference
       });
 
       if (!payment.success) {
@@ -293,12 +297,40 @@ export function createBookingService(
 
       assertTransition(booking.status, 'paid');
 
-      booking.status = 'paid';
-      booking.chargeId = payment.transactionId;
+      /*
+       Prevent confirming a booking that expired or was cancelled while the payment gateway was processing.
+       Compare-and-set ensures we only transition from 'pending' to 'paid' so we never end up with a paid booking lacking seats.
 
-      await repository.saveBooking(booking);
+       */
 
-      return enrichBooking(booking);
+       const paid = await repository.markBookingPaid(
+        booking.reference, payment.transactionId
+       );
+
+       if(paid) return enrichBooking(paid)
+      
+      const newBooking = await repository.findBookingByReference(booking.reference)
+    // A second payment with the same charge, should be successful once
+
+    if(newBooking?.chargeId === payment.transactionId){
+      return enrichBooking(newBooking)
+    }
+
+    // RETURN MONEY IF CANCELED OR EXPIRED
+
+    await paymentGateway.refund({
+      chargeId: payment.transactionId,
+      amountCents: booking.amountCents,
+      idempotencyKey: `${booking.reference}:late-payment`
+    });
+
+    throw new DomainError('INVALID_TRANSITION', 'This booking is no longer waiting for payment');
+      // booking.status = 'paid';
+      // booking.chargeId = payment.transactionId;
+
+      // await repository.saveBooking(booking);
+
+      // return enrichBooking(booking);
     },
 
     async getRefundPreview(reference, userId) {
@@ -384,6 +416,7 @@ export function createBookingService(
         const result = await paymentGateway.refund({
           chargeId: booking.chargeId,
           amountCents: refund.refundCents,
+          idempotencyKey: `${booking.reference}:refund`
         });
 
         if (!result.success) {

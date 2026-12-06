@@ -53,6 +53,16 @@ export function createMemoryRepository() {
       return booking;
     },
 
+    async markBookingPaid(reference, chargeId){
+      const booking = bookingsByReference.get(reference, chargeId)
+
+      if(!booking || booking.status !== 'pending'){
+        booking.status = 'paid';
+        booking.chargeId = chargeId;
+        return booking;
+      }
+    },
+
     async findBookingByReference(reference) {
       return bookingsByReference.get(reference) ?? null;
     },

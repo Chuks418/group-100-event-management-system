@@ -15,6 +15,58 @@ const currencyFormatter = new Intl.NumberFormat('en-NG', {
   maximumFractionDigits: 0,
 });
 
+const FILTER_DEBOUNCE_MS = 220;
+let pendingFilterTimeout = null;
+let latestRequestId = 0;
+
+const navigationIconShapes = {
+  account: [
+    ['circle', { cx: '12', cy: '8', r: '3.5' }],
+    ['path', { d: 'M5 20c0-3.6 3.1-5.5 7-5.5s7 1.9 7 5.5' }],
+  ],
+  ticket: [
+    ['path', {
+      d: 'M3 8a2 2 0 0 0 0 4v4a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-4a2 2 0 0 1 0-4V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v2Z',
+    }],
+    ['path', { d: 'M13 5v2m0 3v2m0 3v2' }],
+  ],
+  dashboard: [
+    ['rect', { x: '4', y: '4', width: '7', height: '7', rx: '1' }],
+    ['rect', { x: '13', y: '4', width: '7', height: '7', rx: '1' }],
+    ['rect', { x: '4', y: '13', width: '7', height: '7', rx: '1' }],
+    ['rect', { x: '13', y: '13', width: '7', height: '7', rx: '1' }],
+  ],
+  logout: [
+    ['path', { d: 'm10 17 5-5-5-5M15 12H3' }],
+    ['path', { d: 'M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6' }],
+  ],
+};
+
+function addNavigationIcon(element, iconName) {
+  const icon = document.createElementNS(
+    'http://www.w3.org/2000/svg',
+    'svg'
+  );
+  icon.classList.add('nav-icon');
+  icon.setAttribute('viewBox', '0 0 24 24');
+  icon.setAttribute('aria-hidden', 'true');
+
+  for (const [tagName, attributes] of navigationIconShapes[iconName]) {
+    const shape = document.createElementNS(
+      'http://www.w3.org/2000/svg',
+      tagName
+    );
+
+    for (const [attribute, value] of Object.entries(attributes)) {
+      shape.setAttribute(attribute, value);
+    }
+
+    icon.appendChild(shape);
+  }
+
+  element.prepend(icon);
+}
+
 function formatPrice(priceCents) {
   if (priceCents === null || priceCents === undefined) {
     return 'Price unavailable';
@@ -32,6 +84,24 @@ function formatDate(dateValue) {
   });
 }
 
+function getEventArtwork(title) {
+  const normalizedTitle = title.toLowerCase();
+
+  if (/\b(health|wellness|fitness|medical|yoga|workout)\b/.test(normalizedTitle)) {
+    return '/images/event-wellness.svg';
+  }
+
+  if (/\b(music|art|arts|festival|concert|theatre|dance|film)\b/.test(normalizedTitle)) {
+    return '/images/event-arts.svg';
+  }
+
+  if (/\b(tech|digital|innovation|software|startup|data|database|coding|developer|conference|workshop)\b/.test(normalizedTitle)) {
+    return '/images/event-tech.svg';
+  }
+
+  return '/images/event-gathering.svg';
+}
+
 function renderAccountNavigation() {
   const nav = document.querySelector(
     'nav[aria-label="Main navigation"]'
@@ -46,10 +116,11 @@ function renderAccountNavigation() {
 
   if (!getToken()) {
     const loginLink = el('a', {
-      href: '/login.html',
+      href: 'login.html',
       text: 'Login / Sign up',
     });
 
+    addNavigationIcon(loginLink, 'account');
     loginLink.dataset.accountNavigation = 'true';
     nav.appendChild(loginLink);
     return;
@@ -63,6 +134,7 @@ function renderAccountNavigation() {
       text: 'My Tickets',
     });
 
+    addNavigationIcon(ticketsLink, 'ticket');
     ticketsLink.dataset.accountNavigation = 'true';
     nav.appendChild(ticketsLink);
   }
@@ -73,6 +145,7 @@ function renderAccountNavigation() {
       text: 'Organizer Dashboard',
     });
 
+    addNavigationIcon(dashboardLink, 'dashboard');
     dashboardLink.dataset.accountNavigation = 'true';
     nav.appendChild(dashboardLink);
   }
@@ -82,6 +155,7 @@ function renderAccountNavigation() {
   logoutButton.type = 'button';
   logoutButton.className = 'button button-secondary';
   logoutButton.textContent = 'Log out';
+  addNavigationIcon(logoutButton, 'logout');
   logoutButton.dataset.accountNavigation = 'true';
 
   logoutButton.addEventListener('click', () => {
@@ -117,6 +191,21 @@ function createEventCard(event) {
     ? 'availability available'
     : 'availability sold-out';
 
+  const image = el('img', {
+    className: 'event-card-image',
+    src: getEventArtwork(event.title),
+    alt: '',
+    loading: 'lazy',
+    decoding: 'async',
+  });
+
+  const media = el('div', {
+    className: 'event-card-media',
+    attrs: {
+      'aria-hidden': 'true',
+    },
+  }, [image]);
+
   const details = el('div', { className: 'event-card-details' }, [
     el('p', { className: 'event-city', text: event.city }),
     el('h3', { className: 'event-title', text: event.title }),
@@ -148,7 +237,7 @@ function createEventCard(event) {
 
   const link = el('a', {
     className: 'button button-primary event-link',
-    href: `/event.html?id=${encodeURIComponent(event.id)}`,
+    href: `/events.html?id=${encodeURIComponent(event.id)}`,
     text: 'View event',
     attrs: {
       'aria-label': `View ${event.title}`,
@@ -156,6 +245,7 @@ function createEventCard(event) {
   });
 
   return el('article', { className: 'event-card' }, [
+    media,
     details,
     footer,
     link,
@@ -215,46 +305,104 @@ function getFilterCriteria() {
 }
 
 async function loadEvents(criteria = {}) {
+  const requestId = ++latestRequestId;
+
   eventsList.setAttribute('aria-busy', 'true');
+  eventsList.classList.add('is-loading');
+  resultsCount.textContent = 'Updating events...';
 
   try {
     const events = await listEvents(criteria);
 
+    if (requestId !== latestRequestId) {
+      return;
+    }
+
     displayEvents(events);
 
     resultsCount.textContent =
       `${events.length} ${events.length === 1 ? 'event' : 'events'} found`;
   } catch (error) {
-    showError(error);
+    if (requestId === latestRequestId) {
+      showError(error);
+    }
   } finally {
-    eventsList.setAttribute('aria-busy', 'false');
+    if (requestId === latestRequestId) {
+      eventsList.setAttribute('aria-busy', 'false');
+      eventsList.classList.remove('is-loading');
+    }
   }
 }
 
 async function initializeHomePage() {
+  const requestId = ++latestRequestId;
+
+  eventsList.classList.add('is-loading');
+
   try {
     const events = await listEvents({ sortBy: 'date' });
 
     populateCityFilter(events);
+
+    if (requestId !== latestRequestId) {
+      return;
+    }
+
     displayEvents(events);
 
     resultsCount.textContent =
       `${events.length} ${events.length === 1 ? 'event' : 'events'} found`;
   } catch (error) {
-    showError(error);
+    if (requestId === latestRequestId) {
+      showError(error);
+    }
   } finally {
-    eventsList.setAttribute('aria-busy', 'false');
+    if (requestId === latestRequestId) {
+      eventsList.setAttribute('aria-busy', 'false');
+      eventsList.classList.remove('is-loading');
+    }
   }
+}
+
+function scheduleFilterUpdate(delay = 0) {
+  window.clearTimeout(pendingFilterTimeout);
+
+  if (delay === 0) {
+    pendingFilterTimeout = null;
+    void loadEvents(getFilterCriteria());
+    return;
+  }
+
+  pendingFilterTimeout = window.setTimeout(() => {
+    pendingFilterTimeout = null;
+    void loadEvents(getFilterCriteria());
+  }, delay);
 }
 
 filterForm.addEventListener('submit', (event) => {
   event.preventDefault();
-  loadEvents(getFilterCriteria());
+  scheduleFilterUpdate();
+});
+
+filterForm
+  .querySelectorAll('input[type="search"], input[type="number"]')
+  .forEach((input) => {
+    input.addEventListener('input', () => {
+      scheduleFilterUpdate(FILTER_DEBOUNCE_MS);
+    });
+  });
+
+filterForm.querySelectorAll('select').forEach((select) => {
+  select.addEventListener('change', () => {
+    scheduleFilterUpdate();
+  });
 });
 
 clearFiltersButton.addEventListener('click', () => {
+  window.clearTimeout(pendingFilterTimeout);
+  pendingFilterTimeout = null;
   filterForm.reset();
-  loadEvents({ sortBy: 'date' });
+  scheduleFilterUpdate();
 });
 
 // Render the correct account links without changing the saved session.
