@@ -18,9 +18,18 @@ function normalizeEmail(email) {
   return normalized;
 }
 
+function normalizeName(name) {
+  if (typeof name !== 'string' || !name.trim()) {
+    throw new DomainError('VALIDATION', 'Your name is required');
+  }
+
+  return name.trim();
+}
+
 function publicUser(user) {
   return {
     id: user.id,
+    name: user.name ?? '',
     email: user.email,
     role: user.role,
     createdAt: user.createdAt,
@@ -35,6 +44,7 @@ export function createAuthService(repository) {
 
   return {
     async signup(input = {}) {
+      const name = normalizeName(input.name);
       const email = normalizeEmail(input.email);
 
       if (
@@ -75,6 +85,7 @@ export function createAuthService(repository) {
 
       const user = {
         id: newId(),
+        name,
         email,
         passwordHash,
         role,

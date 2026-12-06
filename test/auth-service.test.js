@@ -33,10 +33,12 @@ describe('Authentication service', () => {
     const authService = createAuthService(repository);
 
     const result = await authService.signup({
+      name: 'Test Attendee',
       email: 'attendee@example.com',
       password: 'SecurePass123',
     });
 
+    assert.equal(result.user.name, 'Test Attendee');
     assert.equal(result.user.email, 'attendee@example.com');
     assert.equal(result.user.role, 'attendee');
     assert.equal(typeof result.token, 'string');
@@ -49,11 +51,13 @@ describe('Authentication service', () => {
   const authService = createAuthService(repository);
 
   const result = await authService.signup({
-    email: '  USER@EXAMPLE.COM ',
+      name: 'Test Attendee',
+      email: '  USER@EXAMPLE.COM ',
     password: 'SecurePass123',
   });
 
-  assert.equal(result.user.email, 'user@example.com');
+  assert.equal(result.user.name, 'Test Attendee');
+    assert.equal(result.user.email, 'user@example.com');
   assert.equal(result.user.role, 'attendee');
 });
 
@@ -62,6 +66,7 @@ describe('Authentication service', () => {
     const authService = createAuthService(repository);
 
     const result = await authService.signup({
+      name: 'Test Attendee',
       email: 'private@example.com',
       password: 'SecurePass123',
     });
@@ -78,13 +83,15 @@ describe('Authentication service', () => {
     const authService = createAuthService(repository);
 
     await authService.signup({
+      name: 'Test Attendee',
       email: 'user@example.com',
       password: 'SecurePass123',
     });
 
     await assert.rejects(
       () => authService.signup({
-        email: 'USER@example.com',
+      name: 'Test Attendee',
+      email: 'USER@example.com',
         password: 'AnotherPass123',
       }),
       (error) => error.code === 'EMAIL_TAKEN'
@@ -96,7 +103,8 @@ describe('Authentication service', () => {
 
     await assert.rejects(
       () => authService.signup({
-        email: 'not-an-email',
+      name: 'Test Attendee',
+      email: 'not-an-email',
         password: 'SecurePass123',
       }),
       (error) => error.code === 'VALIDATION'
@@ -108,7 +116,8 @@ describe('Authentication service', () => {
 
     await assert.rejects(
       () => authService.signup({
-        email: 'user@example.com',
+      name: 'Test Attendee',
+      email: 'user@example.com',
         password: 'short',
       }),
       (error) => error.code === 'VALIDATION'
@@ -120,7 +129,8 @@ describe('Authentication service', () => {
 
     await assert.rejects(
       () => authService.signup({
-        email: 'user@example.com',
+      name: 'Test Attendee',
+      email: 'user@example.com',
         password: 'SecurePass123',
         role: 'superadmin',
       }),
@@ -133,6 +143,7 @@ describe('Authentication service', () => {
 
   await assert.rejects(
     () => authService.signup({
+      name: 'Test Attendee',
       email: 'organizer@example.com',
       password: 'SecurePass123',
       role: 'organizer',
@@ -145,6 +156,7 @@ describe('Authentication service', () => {
     const authService = createAuthService(createTestRepository());
 
     await authService.signup({
+      name: 'Test Attendee',
       email: 'user@example.com',
       password: 'SecurePass123',
     });
@@ -154,6 +166,7 @@ describe('Authentication service', () => {
       password: 'SecurePass123',
     });
 
+    assert.equal(result.user.name, 'Test Attendee');
     assert.equal(result.user.email, 'user@example.com');
     assert.equal(typeof result.token, 'string');
     assert.equal('passwordHash' in result.user, false);
@@ -163,6 +176,7 @@ describe('Authentication service', () => {
     const authService = createAuthService(createTestRepository());
 
     await authService.signup({
+      name: 'Test Attendee',
       email: 'known@example.com',
       password: 'SecurePass123',
     });
@@ -197,6 +211,7 @@ describe('Authentication service', () => {
     const authService = createAuthService(createTestRepository());
 
     const signup = await authService.signup({
+      name: 'Test Attendee',
       email: 'me@example.com',
       password: 'SecurePass123',
     });
@@ -204,6 +219,7 @@ describe('Authentication service', () => {
     const user = await authService.getMe(signup.user.id);
 
     assert.equal(user.id, signup.user.id);
+    assert.equal(user.name, 'Test Attendee');
     assert.equal(user.email, 'me@example.com');
     assert.equal('passwordHash' in user, false);
   });

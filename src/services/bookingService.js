@@ -3,9 +3,8 @@ import { newId, newReference } from '../domain/ids.js';
 import { DomainError } from '../domain/errors.js';
 import { assertTransition } from '../domain/bookingStateMachine.js';
 import { calculateRefund } from '../domain/refundPolicy.js';
+import { PAYMENT_HOLD_MINUTES } from '../config.js';
 
-const MAX_TICKETS_PER_BOOKING = 10;
-const BOOKING_HOLD_MINUTES = 15;
 
 export function createBookingService(
   repository,
@@ -14,12 +13,17 @@ export function createBookingService(
     clock = { now: () => new Date() },
     onSeatsReleased = async () => {},
     createTicketToken = null,
+    holdMinutes = PAYMENT_HOLD_MINUTES,
   } = {},
 ) {
   if (!repository || !paymentGateway) {
     throw new TypeError(
       'A booking repository and payment gateway are required',
     );
+  }
+
+  if (!Number.isFinite(holdMinutes) || holdMinutes <= 0) {
+    throw new TypeError('Payment hold duration must be positive');
   }
 
   async function notifySeatsReleased(tierId) {
@@ -103,11 +107,18 @@ export function createBookingService(
   }
 
   async function enrichBooking(booking) {
+    const holdUntil = booking.status === 'pending'
+      ? new Date(
+          new Date(booking.createdAt).getTime() +
+            holdMinutes * 60 * 1000,
+        ).toISOString()
+      : null;
     const tier = await repository.findTierById(booking.tierId);
 
     if (!tier) {
       return {
         ...booking,
+        holdUntil,
         tier: null,
         event: null,
         ticketToken:
@@ -123,6 +134,7 @@ export function createBookingService(
 
     return {
       ...booking,
+      holdUntil,
       tier,
       event: event ?? null,
       ticketToken:
@@ -138,14 +150,10 @@ export function createBookingService(
         throw new DomainError('VALIDATION', 'User ID is required');
       }
 
-      if (
-        !Number.isInteger(quantity) ||
-        quantity < 1 ||
-        quantity > MAX_TICKETS_PER_BOOKING
-      ) {
+      if (!Number.isInteger(quantity) || quantity < 1) {
         throw new DomainError(
           'VALIDATION',
-          `Quantity must be a whole number between 1 and ${MAX_TICKETS_PER_BOOKING}`,
+          'Quantity must be a positive whole number',
         );
       }
 
@@ -218,7 +226,7 @@ export function createBookingService(
       if (booking.userId !== userId) {
         throw new DomainError(
           'FORBIDDEN',
-          'You cannot view another user’s booking',
+          'You cannot view another userâ€™s booking',
         );
       }
 
@@ -253,7 +261,7 @@ export function createBookingService(
       if (booking.userId !== userId) {
         throw new DomainError(
           'FORBIDDEN',
-          'You cannot pay for another user’s booking',
+          'You cannot pay for another userâ€™s booking',
         );
       }
 
@@ -266,7 +274,7 @@ export function createBookingService(
 
       const holdExpiry =
         new Date(booking.createdAt).getTime() +
-        BOOKING_HOLD_MINUTES * 60 * 1000;
+        holdMinutes * 60 * 1000;
 
       if (clock.now().getTime() >= holdExpiry) {
         await releaseBookingSeats(
@@ -343,7 +351,7 @@ export function createBookingService(
       if (booking.userId !== userId) {
         throw new DomainError(
           'FORBIDDEN',
-          'You cannot view another user’s booking',
+          'You cannot view another userâ€™s booking',
         );
       }
 
@@ -381,7 +389,7 @@ export function createBookingService(
       if (booking.userId !== userId) {
         throw new DomainError(
           'FORBIDDEN',
-          'You cannot cancel another user’s booking',
+          'You cannot cancel another userâ€™s booking',
         );
       }
 

@@ -1,5 +1,6 @@
 import { newId, newReference } from '../domain/ids.js';
 import { DomainError } from '../domain/errors.js';
+import { PAYMENT_HOLD_MINUTES } from '../config.js';
 
 const MAX_TICKETS_PER_BOOKING = 10;
 
@@ -153,7 +154,12 @@ export function createWaitlistService(
         );
       }
 
-      return booking;
+      return {
+        ...booking,
+        holdUntil: new Date(
+          now.getTime() + PAYMENT_HOLD_MINUTES * 60 * 1000,
+        ).toISOString(),
+      };
     },
   };
 }

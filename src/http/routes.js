@@ -424,6 +424,7 @@ export function createApiRouter(
     const result = await checkinService.checkIn({
       ticketToken,
       eventId,
+      staffId: user.id,
     });
 
     return { status: 200, body: result };

@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1100" fill="none">
+  <defs>
+    <radialGradient id="lavender" cx="0" cy="0" r="1" gradientTransform="matrix(480 0 0 420 270 190)" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#7046D8" stop-opacity=".36"/>
+      <stop offset="1" stop-color="#7046D8" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="azure" cx="0" cy="0" r="1" gradientTransform="matrix(440 0 0 390 1345 335)" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#2687D8" stop-opacity=".36"/>
+      <stop offset="1" stop-color="#2687D8" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="mint" cx="0" cy="0" r="1" gradientTransform="matrix(500 0 0 340 1250 960)" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#16877F" stop-opacity=".28"/>
+      <stop offset="1" stop-color="#16877F" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="ribbon" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#6545C7" stop-opacity=".24"/>
+      <stop offset=".52" stop-color="#3179C4" stop-opacity=".17"/>
+      <stop offset="1" stop-color="#1D8A9B" stop-opacity=".23"/>
+    </linearGradient>
+  </defs>
+  <ellipse cx="270" cy="190" rx="480" ry="420" fill="url(#lavender)"/>
+  <ellipse cx="1345" cy="335" rx="440" ry="390" fill="url(#azure)"/>
+  <ellipse cx="1250" cy="960" rx="500" ry="340" fill="url(#mint)"/>
+  <path d="M-120 704c234-215 441-274 650-163 193 103 279 102 466-24 185-125 379-120 704 88v522H-120V704Z" fill="url(#ribbon)"/>
+  <path d="M-88 758c226-181 437-226 621-127 202 108 297 122 484 1 205-133 401-92 670 84" stroke="#8E7BEB" stroke-opacity=".4" stroke-width="2.5"/>
+  <path d="M-70 814c202-146 410-178 600-78 222 117 329 126 518 7 211-133 407-65 644 81" stroke="#42C6B9" stroke-opacity=".38" stroke-width="2.5"/>
+  <g stroke="#A99BFF" stroke-opacity=".42" stroke-width="2.5">
+    <circle cx="185" cy="427" r="48"/>
+    <circle cx="185" cy="427" r="69"/>
+    <circle cx="1448" cy="673" r="56"/>
+    <circle cx="1448" cy="673" r="79"/>
+  </g>
+  <g fill="#634BC0" fill-opacity=".4">
+    <circle cx="104" cy="291" r="4"/>
+    <circle cx="302" cy="511" r="5"/>
+    <circle cx="451" cy="351" r="4"/>
+    <circle cx="1234" cy="166" r="5"/>
+    <circle cx="1396" cy="492" r="4"/>
+    <circle cx="1115" cy="810" r="4"/>
+    <circle cx="307" cy="913" r="5"/>
+    <circle cx="934" cy="1010" r="4"/>
+  </g>
+  <g stroke="#68E0E2" stroke-linecap="round" stroke-opacity=".5" stroke-width="3.5">
+    <path d="M1330 106v42m-21-21h42"/>
+    <path d="M363 764v36m-18-18h36"/>
+    <path d="M1041 412v36m-18-18h36"/>
+  </g>
+</svg>

@@ -1,6 +1,7 @@
 
 CREATE TABLE IF NOT EXISTS users (
   id TEXT PRIMARY KEY,
+  name TEXT NOT NULL DEFAULT '',
   email TEXT,
   password_hash TEXT,
   role TEXT NOT NULL DEFAULT 'attendee'
@@ -20,6 +21,19 @@ CREATE TABLE IF NOT EXISTS events (
     CHECK (status IN ('draft', 'published')),
   FOREIGN KEY (organizer_id) REFERENCES users(id)
 );
+
+-- Staff members assigned to specific events.
+CREATE TABLE IF NOT EXISTS staff_event_assignments (
+  staff_id TEXT NOT NULL,
+  event_id TEXT NOT NULL,
+  assigned_at TEXT NOT NULL,
+  PRIMARY KEY (staff_id, event_id),
+  FOREIGN KEY (staff_id) REFERENCES users(id),
+  FOREIGN KEY (event_id) REFERENCES events(id)
+);
+
+CREATE INDEX IF NOT EXISTS staff_event_assignments_event_idx
+ON staff_event_assignments(event_id);
 
 CREATE TABLE IF NOT EXISTS ticket_tiers (
   id TEXT PRIMARY KEY,
@@ -42,7 +56,7 @@ CREATE TABLE IF NOT EXISTS bookings (
   tier_id TEXT NOT NULL,
   reference TEXT NOT NULL UNIQUE,
   quantity INTEGER NOT NULL
-    CHECK (quantity BETWEEN 1 AND 10),
+    CHECK (quantity >= 1),
   amount_cents INTEGER NOT NULL
     CHECK (amount_cents >= 0),
   status TEXT NOT NULL
@@ -73,6 +87,8 @@ CREATE TABLE IF NOT EXISTS waitlist_entries (
   tier_id TEXT NOT NULL,
   user_id TEXT NOT NULL,
   quantity INTEGER NOT NULL CHECK (quantity BETWEEN 1 AND 10),
+  remaining_quantity INTEGER NOT NULL DEFAULT 1
+    CHECK (remaining_quantity BETWEEN 0 AND 10),
   status TEXT NOT NULL DEFAULT 'waiting'
     CHECK (status IN ('waiting', 'offered', 'accepted', 'expired', 'cancelled')),
   created_at TEXT NOT NULL,

@@ -1,7 +1,8 @@
 
-import { listEvents } from '../api.js';
+import { getEvent, listEvents } from '../api.js';
 import { el } from '../ui.js';
 import { getToken, getUserRole, logout } from '../session.js';
+import { getEventArtwork } from '../eventArtwork.js';
 
 const eventsList = document.querySelector('#events-list');
 const resultsCount = document.querySelector('#results-count');
@@ -82,24 +83,6 @@ function formatDate(dateValue) {
     month: 'short',
     year: 'numeric',
   });
-}
-
-function getEventArtwork(title) {
-  const normalizedTitle = title.toLowerCase();
-
-  if (/\b(health|wellness|fitness|medical|yoga|workout)\b/.test(normalizedTitle)) {
-    return '/images/event-wellness.svg';
-  }
-
-  if (/\b(music|art|arts|festival|concert|theatre|dance|film)\b/.test(normalizedTitle)) {
-    return '/images/event-arts.svg';
-  }
-
-  if (/\b(tech|digital|innovation|software|startup|data|database|coding|developer|conference|workshop)\b/.test(normalizedTitle)) {
-    return '/images/event-tech.svg';
-  }
-
-  return '/images/event-gathering.svg';
 }
 
 function renderAccountNavigation() {
@@ -235,6 +218,107 @@ function createEventCard(event) {
     }),
   ]);
 
+  const ticketOptionsId = `event-ticket-options-${String(event.id)
+    .replace(/[^a-zA-Z0-9_-]/g, '-')}`;
+  const ticketOptionsToggle = el('button', {
+    className: 'event-ticket-details-toggle',
+    type: 'button',
+    text: 'Show ticket types',
+    attrs: {
+      'aria-expanded': 'false',
+      'aria-controls': ticketOptionsId,
+    },
+  });
+  const ticketOptions = el('div', {
+    className: 'event-ticket-options',
+    attrs: {
+      id: ticketOptionsId,
+      'aria-label': 'Available ticket types',
+    },
+  });
+  ticketOptions.hidden = true;
+
+  let ticketOptionsLoaded = false;
+  let ticketOptionsLoading = false;
+
+  ticketOptionsToggle.addEventListener('click', async () => {
+    const expanded =
+      ticketOptionsToggle.getAttribute('aria-expanded') === 'true';
+
+    if (expanded) {
+      ticketOptionsToggle.setAttribute('aria-expanded', 'false');
+      ticketOptionsToggle.textContent = 'Show ticket types';
+      ticketOptions.hidden = true;
+      return;
+    }
+
+    ticketOptionsToggle.setAttribute('aria-expanded', 'true');
+    ticketOptionsToggle.textContent = 'Hide ticket types';
+    ticketOptions.hidden = false;
+
+    if (ticketOptionsLoaded || ticketOptionsLoading) return;
+
+    ticketOptionsLoading = true;
+    ticketOptions.replaceChildren(
+      el('p', {
+        className: 'event-ticket-options-message',
+        text: 'Loading ticket types...',
+      })
+    );
+
+    try {
+      const eventDetails = await getEvent(event.id);
+      const tiers = Array.isArray(eventDetails.tiers)
+        ? eventDetails.tiers
+        : [];
+
+      if (tiers.length === 0) {
+        ticketOptions.replaceChildren(
+          el('p', {
+            className: 'event-ticket-options-message',
+            text: 'No ticket types are available.',
+          })
+        );
+        ticketOptionsLoaded = true;
+        return;
+      }
+
+      const tierOptions = tiers.map((tier) => {
+        const seatsLeft = Number.isInteger(tier.seatsLeft)
+          ? tier.seatsLeft
+          : Math.max(0, tier.capacity - tier.sold);
+        const available = seatsLeft > 0;
+
+        return el('div', { className: 'event-ticket-option' }, [
+          el('span', {
+            className: 'event-ticket-option-name',
+            text: tier.name || 'Ticket type',
+          }),
+          el('span', {
+            className: 'event-ticket-option-price',
+            text: formatPrice(tier.priceCents),
+          }),
+          el('span', {
+            className: `availability ${available ? 'available' : 'sold-out'}`,
+            text: available ? `${seatsLeft} available` : 'Sold out',
+          }),
+        ]);
+      });
+
+      ticketOptions.replaceChildren(...tierOptions);
+      ticketOptionsLoaded = true;
+    } catch (error) {
+      ticketOptions.replaceChildren(
+        el('p', {
+          className: 'event-ticket-options-message',
+          text: error.message || 'Unable to load ticket types. Try again.',
+        })
+      );
+    } finally {
+      ticketOptionsLoading = false;
+    }
+  });
+
   const link = el('a', {
     className: 'button button-primary event-link',
     href: `/events.html?id=${encodeURIComponent(event.id)}`,
@@ -248,6 +332,8 @@ function createEventCard(event) {
     media,
     details,
     footer,
+    ticketOptionsToggle,
+    ticketOptions,
     link,
   ]);
 }

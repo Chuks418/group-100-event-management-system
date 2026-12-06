@@ -3,7 +3,6 @@ import {
   cancelBooking,
   getCurrentUser,
   getRefundPreview,
-  pay,
   listWaitlistOffers,
   listWaitlistEntries,
   acceptWaitlistOffer,
@@ -15,6 +14,7 @@ import {
   clearSession,
   logout,
 } from '../session.js';
+import { getEventArtwork } from '../eventArtwork.js';
 
 const ticketsList = document.querySelector('#tickets-list');
 
@@ -95,10 +95,21 @@ function createElement(tag, className, text) {
 function createBookingCard(booking) {
   const card = createElement('article', 'ticket-card');
 
+  const eventTitle = booking.event?.title || 'Event';
+  const image = createElement('img', 'ticket-card-image');
+  image.src = getEventArtwork(eventTitle);
+  image.alt = '';
+  image.loading = 'lazy';
+  image.decoding = 'async';
+
+  const media = createElement('div', 'ticket-card-media');
+  media.setAttribute('aria-hidden', 'true');
+  media.append(image);
+
   const heading = createElement('div', 'ticket-card-heading');
   const eventDetails = createElement('div', 'ticket-event-details');
 
-  const eventTitle = createElement(
+  const eventHeading = createElement(
     'h2',
     'ticket-event-title',
     booking.event?.title || 'Event details unavailable'
@@ -118,7 +129,7 @@ function createBookingCard(booking) {
     formatDate(booking.event?.startsAt)
   );
 
-  eventDetails.append(eventTitle, venue, eventDate);
+  eventDetails.append(eventHeading, venue, eventDate);
 
   const status = createElement(
     'span',
@@ -130,7 +141,49 @@ function createBookingCard(booking) {
 
   const divider = createElement('div', 'ticket-divider');
 
-  const details = createElement('div', 'ticket-details');
+  const detailsId = `booking-details-${String(booking.reference)
+    .replace(/[^a-zA-Z0-9_-]/g, '-')}`;
+  const details = createElement(
+    'div',
+    'ticket-details ticket-details-collapsible'
+  );
+  details.id = detailsId;
+
+  const detailsToggle = createElement(
+    'button',
+    'ticket-details-toggle',
+    'Show ticket details'
+  );
+  detailsToggle.type = 'button';
+  detailsToggle.setAttribute('aria-expanded', 'false');
+  detailsToggle.setAttribute('aria-controls', detailsId);
+
+  const mobileViewport = window.matchMedia('(max-width: 650px)');
+
+  function setDetailsExpanded(expanded) {
+    detailsToggle.setAttribute('aria-expanded', String(expanded));
+    detailsToggle.textContent = expanded
+      ? 'Hide ticket details'
+      : 'Show ticket details';
+    details.classList.toggle(
+      'is-expanded',
+      expanded && mobileViewport.matches
+    );
+    details.setAttribute(
+      'aria-hidden',
+      String(mobileViewport.matches && !expanded)
+    );
+  }
+
+  detailsToggle.addEventListener('click', () => {
+    const expanded =
+      detailsToggle.getAttribute('aria-expanded') === 'true';
+    setDetailsExpanded(!expanded);
+  });
+
+  mobileViewport.addEventListener('change', () => {
+    setDetailsExpanded(false);
+  });
 
   const detailItems = [
     ['Ticket type', booking.tier?.name || 'Unavailable'],
@@ -148,7 +201,8 @@ function createBookingCard(booking) {
     details.append(item);
   }
 
-  card.append(heading, divider, details);
+  card.append(media, heading, divider, detailsToggle, details);
+  setDetailsExpanded(false);
 
   const actions = createElement('div', 'ticket-actions');
 
@@ -164,33 +218,20 @@ function createBookingCard(booking) {
   }
 
   if (booking.status === 'pending') {
-  const payButton = createElement(
-    'button',
+  const payLink = createElement(
+    'a',
     'button button-primary',
     'Pay now'
   );
 
-  payButton.type = 'button';
-
-  payButton.addEventListener('click', async () => {
-    payButton.disabled = true;
-    payButton.textContent = 'Processing payment...';
-
-    try {
-      await pay(booking.reference);
-
-      showMessage(
-        'Payment successful! Your booking is confirmed.',
-        'success'
-      );
-
-      await loadTickets();
-    } catch (error) {
-      showMessage(error.message);
-      payButton.disabled = false;
-      payButton.textContent = 'Pay now';
-    }
-  });
+  if (booking.event?.id) {
+    payLink.href =
+      `/events.html?id=${encodeURIComponent(booking.event.id)}` +
+      `&booking=${encodeURIComponent(booking.reference)}`;
+  } else {
+    payLink.setAttribute('aria-disabled', 'true');
+    payLink.tabIndex = -1;
+  }
 
   const cancelButton = createElement(
     'button',
@@ -221,7 +262,7 @@ function createBookingCard(booking) {
     }
   });
 
-  actions.append(payButton, cancelButton);
+  actions.append(payLink, cancelButton);
 }
 
   if (booking.status === 'paid') {

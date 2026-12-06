@@ -8,15 +8,27 @@ export function createCheckinService(
   } = {},
 ) {
   return {
-    async checkIn({ ticketToken, eventId }) {
+    async checkIn({ ticketToken, eventId, staffId }) {
       if (
         typeof ticketToken !== 'string' ||
         typeof eventId !== 'string' ||
-        !eventId.trim()
+        !eventId.trim() ||
+        typeof staffId !== 'string' ||
+        !staffId.trim()
       ) {
         throw new DomainError(
           'VALIDATION',
-          'A ticket token and event ID are required',
+          'A ticket token, event ID and staff ID are required',
+        );
+      }
+
+      const isAssigned =
+        await repository.isStaffAssignedToEvent(staffId, eventId);
+
+      if (!isAssigned) {
+        throw new DomainError(
+          'FORBIDDEN',
+          'You are not assigned to this event',
         );
       }
 
@@ -62,6 +74,7 @@ export function createCheckinService(
         await repository.checkInBooking(
           reference,
           eventId,
+          staffId,
           checkedInAt,
         );
 

@@ -1,11 +1,25 @@
-<!doctype html>
+﻿<!doctype html>
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Event Tickets</title>
+    <meta name="theme-color" content="#11142d" />
+    <title>EventHub | Discover and Book Events</title>
+    <link rel="stylesheet" href="/loader.css" />
+    <script src="/loader.js" defer></script>
   </head>
   <body>
+    <div
+      id="page-loader"
+      role="status"
+      aria-live="polite"
+      aria-label="Loading EventHub"
+    >
+      <div class="page-loader-ring" aria-hidden="true">
+        <span class="page-loader-brand">Event<span>Hub</span></span>
+      </div>
+    </div>
+
     <div id="root"></div>
     <script type="module" src="/src/main.jsx"></script>
   </body>

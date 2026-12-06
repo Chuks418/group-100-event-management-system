@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 540" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="10" y1="5" x2="950" y2="540" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#145E70"/>
+      <stop offset=".55" stop-color="#28A69B"/>
+      <stop offset="1" stop-color="#A8D49C"/>
+    </linearGradient>
+    <linearGradient id="mat" x1="265" y1="390" x2="734" y2="478" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#D8F3E7"/>
+      <stop offset="1" stop-color="#B3DFD2"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#bg)" d="M0 0h960v540H0z"/>
+  <circle cx="800" cy="94" r="170" fill="#E3FFE6" fill-opacity=".16"/>
+  <circle cx="112" cy="458" r="188" fill="#B7FFF0" fill-opacity=".14"/>
+  <path d="M0 425c161-34 318-33 480 0 164 33 321 34 480 0v115H0V425Z" fill="#176C6F" fill-opacity=".5"/>
+  <path d="M208 438c78-12 171-17 272-17s194 5 272 17v50H208v-50Z" fill="url(#mat)"/>
+  <path d="M248 453h464" stroke="#7ABFB3" stroke-opacity=".72" stroke-width="3"/>
+  <path d="M522 180c-24-7-48 7-54 31-7 24 8 47 32 53 24 7 47-8 53-32 7-23-7-45-31-52Z" fill="#C98665"/>
+  <path d="M470 186c6-40 50-61 84-37 15 11 22 27 19 45-17 0-32-7-43-20-13 15-33 23-58 21l-2-9Z" fill="#273D61"/>
+  <path d="M494 260c-31 10-55 34-66 66l-21 61 48 16 34-61 62 32 51-17-36-71c-15-30-42-40-72-26Z" fill="#F4F5EE"/>
+  <path d="m446 331-68 25-80-24-13 25 98 37 81-26m134-66 67-30 55-52 21 17-46 72-76 49" stroke="#C98665" stroke-linecap="round" stroke-linejoin="round" stroke-width="22"/>
+  <path d="m456 375-45 53-70 15 2 22 89 2 72-58m103-48 54 36 52 61-20 15-75-45-79-27" fill="#273D61"/>
+  <path d="M746 399v-86c0-12 10-22 22-22s22 10 22 22v86" fill="#E8F7F1" fill-opacity=".8"/>
+  <path d="M746 354h44" stroke="#44AFA2" stroke-width="6"/>
+  <path d="M152 414c-23-51-14-99 23-134m-2 137c-4-56 17-97 62-123m-35 126c15-46 45-72 88-78" stroke="#D9FFE9" stroke-linecap="round" stroke-width="8"/>
+  <path d="M182 281c-31-2-50-20-53-51 30 1 50 18 53 51Zm46 12c-5-32 8-55 37-68 5 30-8 54-37 68Zm-70 21c-30-9-44-31-40-62 29 8 44 30 40 62Z" fill="#B9F0CE"/>
+  <circle cx="800" cy="107" r="10" fill="#EDFFDA"/>
+  <circle cx="138" cy="129" r="8" fill="#D9FFED"/>
+</svg>

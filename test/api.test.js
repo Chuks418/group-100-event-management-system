@@ -1,4 +1,4 @@
-﻿
+
 import { describe, it, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
@@ -68,6 +68,7 @@ describe('Build 7 API authentication and authorization', () => {
   const result = await request('/api/auth/signup', {
     method: 'POST',
     body: {
+        name: 'Test Attendee',
       email,
       password: 'Password123!',
     },
@@ -149,6 +150,14 @@ async function createTestAccount(email, role = 'attendee') {
       event: published.data,
       tier: tier.data,
     };
+  }
+
+  async function assignStaffToEvent(eventId, staff = staffA) {
+    await repository.assignStaffToEvent(
+      staff.user.id,
+      eventId,
+      new Date().toISOString(),
+    );
   }
 
   async function createBooking(tierId, token = attendeeA.token, quantity = 1) {
@@ -284,6 +293,7 @@ staffB = await createTestAccount(
     const result = await request('/api/auth/signup', {
       method: 'POST',
       body: {
+        name: 'Test Attendee',
         email: 'default-attendee@example.com',
         password: 'Password123!',
       },
@@ -291,6 +301,7 @@ staffB = await createTestAccount(
 
     assert.equal(result.status, 201);
     assert.equal(result.data.user.role, 'attendee');
+    assert.equal(result.data.user.name, 'Test Attendee');
     assert.ok(result.data.token);
     assert.equal(result.data.user.email, 'default-attendee@example.com');
     assert.equal('passwordHash' in result.data.user, false);
@@ -300,6 +311,7 @@ staffB = await createTestAccount(
     const result = await request('/api/auth/signup', {
       method: 'POST',
       body: {
+        name: 'Test Attendee',
         email: 'ORGANIZER-A@example.com',
         password: 'Password123!',
       },
@@ -313,6 +325,7 @@ staffB = await createTestAccount(
     const result = await request('/api/auth/signup', {
       method: 'POST',
       body: {
+        name: 'Test Attendee',
         email: 'short-password@example.com',
         password: 'short',
       },
@@ -326,6 +339,7 @@ staffB = await createTestAccount(
     const result = await request('/api/auth/signup', {
       method: 'POST',
       body: {
+        name: 'Test Attendee',
         email: 'staff@example.com',
         password: 'Password123!',
         role: 'staff',
@@ -340,6 +354,7 @@ staffB = await createTestAccount(
     const result = await request('/api/auth/signup', {
       method: 'POST',
       body: {
+        name: 'Test Attendee',
         email: 'public-organizer@example.com',
         password: 'Password123!',
         role: 'organizer',
@@ -362,6 +377,7 @@ staffB = await createTestAccount(
     assert.equal(result.status, 200);
     assert.ok(result.data.token);
     assert.equal(result.data.user.role, 'attendee');
+    assert.equal(result.data.user.name, 'Test Attendee');
   });
 
   it('uses the same error for an unknown email and wrong password', async () => {
@@ -404,6 +420,7 @@ staffB = await createTestAccount(
 
     assert.equal(result.status, 200);
     assert.equal(result.data.email, 'attendee-a@example.com');
+    assert.equal(result.data.name, 'Test Attendee');
     assert.equal(result.data.role, 'attendee');
     assert.equal('passwordHash' in result.data, false);
   });
@@ -828,6 +845,15 @@ staffB = await createTestAccount(
     assert.ok(result.data.reference);
   });
 
+  it('allows booking more than 10 tickets when enough seats are available', async () => {
+    const { tier } = await createPublishedEvent({ capacity: 20 });
+
+    const result = await createBooking(tier.id, attendeeA.token, 11);
+
+    assert.equal(result.status, 201);
+    assert.equal(result.data.quantity, 11);
+    assert.equal(result.data.amountCents, 5500000);
+  });
   it('rejects overbooking without changing inventory', async () => {
     const { tier } = await createPublishedEvent();
 
@@ -1203,8 +1229,145 @@ staffB = await createTestAccount(
     assert.equal(result.data.tierId, tier.id);
     assert.equal(result.data.quantity, 1);
     assert.ok(result.data.reference);
+    assert.equal(
+      Date.parse(result.data.holdUntil) - Date.parse(result.data.createdAt),
+      5 * 60 * 1000,
+    );
   });
 
+  it('partially fulfils a waitlist request across multiple offers', async () => {
+    const { tier } = await createPublishedEvent({ capacity: 4 });
+
+    const originalBookings = [];
+    for (let i = 0; i < 4; i += 1) {
+      const booking = await createBooking(tier.id, attendeeA.token);
+      assert.equal(booking.status, 201);
+      originalBookings.push(booking);
+    }
+
+    const joined = await request('/api/waitlist', {
+      method: 'POST',
+      token: attendeeB.token,
+      body: { tierId: tier.id, quantity: 4 },
+    });
+
+    assert.equal(joined.status, 201);
+
+    const expiresAt = new Date(Date.now() + 10 * 60 * 1000).toISOString();
+
+    await request(`/api/bookings/${originalBookings[0].data.reference}/cancel`, {
+      method: 'POST',
+      token: attendeeA.token,
+    });
+
+    const firstOffer = await repository.createNextWaitlistOffer(
+      tier.id,
+      'offer-partial-one',
+      new Date().toISOString(),
+      expiresAt,
+    );
+
+    assert.equal(firstOffer.quantity, 1);
+
+    const firstAcceptance = await request(
+      `/api/waitlist/offers/${firstOffer.id}/accept`,
+      { method: 'POST', token: attendeeB.token },
+    );
+
+    assert.equal(firstAcceptance.status, 201);
+    assert.equal(firstAcceptance.data.quantity, 1);
+
+    let entry = db.prepare(`
+      SELECT quantity, remaining_quantity, status
+      FROM waitlist_entries
+      WHERE tier_id = ? AND user_id = ?
+    `).get(tier.id, attendeeB.user.id);
+
+    assert.equal(entry.quantity, 4);
+    assert.equal(entry.remaining_quantity, 3);
+    assert.equal(entry.status, 'waiting');
+
+    await request(`/api/bookings/${originalBookings[1].data.reference}/cancel`, {
+      method: 'POST',
+      token: attendeeA.token,
+    });
+
+    const secondOffer = await repository.createNextWaitlistOffer(
+      tier.id,
+      'offer-partial-two',
+      new Date().toISOString(),
+      expiresAt,
+    );
+
+    assert.equal(secondOffer.quantity, 1);
+
+    const secondAcceptance = await request(
+      `/api/waitlist/offers/${secondOffer.id}/accept`,
+      { method: 'POST', token: attendeeB.token },
+    );
+
+    assert.equal(secondAcceptance.status, 201);
+    assert.equal(secondAcceptance.data.quantity, 1);
+
+    entry = db.prepare(`
+      SELECT quantity, remaining_quantity, status
+      FROM waitlist_entries
+      WHERE tier_id = ? AND user_id = ?
+    `).get(tier.id, attendeeB.user.id);
+
+    assert.equal(entry.quantity, 4);
+    assert.equal(entry.remaining_quantity, 2);
+    assert.equal(entry.status, 'waiting');
+  });
+  it('creates one offer for the full requested quantity when all seats become available', async () => {
+    const { tier } = await createPublishedEvent({ capacity: 4 });
+
+    const bookings = [];
+    for (let i = 0; i < 4; i += 1) {
+      const booking = await createBooking(tier.id, attendeeA.token);
+      assert.equal(booking.status, 201);
+      bookings.push(booking);
+    }
+
+    const joined = await request('/api/waitlist', {
+      method: 'POST',
+      token: attendeeB.token,
+      body: { tierId: tier.id, quantity: 4 },
+    });
+
+    assert.equal(joined.status, 201);
+
+    for (const booking of bookings) {
+      const cancelled = await request(
+        `/api/bookings/${booking.data.reference}/cancel`,
+        { method: 'POST', token: attendeeA.token },
+      );
+      assert.equal(cancelled.status, 200);
+    }
+
+    const now = new Date().toISOString();
+    const expiresAt = new Date(Date.now() + 10 * 60 * 1000).toISOString();
+
+    const offer = await repository.createNextWaitlistOffer(
+      tier.id,
+      'offer-full-quantity-test',
+      now,
+      expiresAt,
+    );
+
+    assert.ok(offer);
+    assert.equal(offer.quantity, 4);
+    assert.equal(offer.userId, attendeeB.user.id);
+
+    const secondOffer = await repository.createNextWaitlistOffer(
+      tier.id,
+      'offer-full-quantity-duplicate-test',
+      now,
+      expiresAt,
+    );
+
+    assert.equal(secondOffer, null);
+  });
   it('rejects acceptance of an expired waitlist offer', async () => {
     const { tier } = await createPublishedEvent({ capacity: 1 });
 
@@ -1286,9 +1449,59 @@ staffB = await createTestAccount(
 
   // Build 9: QR ticket check-in
 
+  it('returns an authoritative five-minute payment deadline from the booking API', async () => {
+    const { tier } = await createPublishedEvent();
+    const result = await createBooking(tier.id);
+
+    assert.equal(result.status, 201);
+    assert.equal(
+      Date.parse(result.data.holdUntil) - Date.parse(result.data.createdAt),
+      5 * 60 * 1000,
+    );
+  });
+
+  it('expires a pending booking at the payment deadline and releases its seats', async () => {
+    const { tier } = await createPublishedEvent({ capacity: 1 });
+    const booking = await createBooking(tier.id);
+    const expiredAt = new Date(Date.now() - 6 * 60 * 1000).toISOString();
+
+    db.prepare(
+      'UPDATE bookings SET created_at = ? WHERE reference = ?',
+    ).run(expiredAt, booking.data.reference);
+
+    const result = await request(
+      `/api/bookings/${booking.data.reference}/pay`,
+      { method: 'POST', token: attendeeA.token },
+    );
+
+    assert.equal(result.status, 409);
+    assert.equal(result.data.error.code, 'BOOKING_EXPIRED');
+    assert.equal(
+      (await repository.findBookingByReference(booking.data.reference)).status,
+      'cancelled',
+    );
+    assert.equal((await repository.findTierById(tier.id)).sold, 0);
+  });
+
+  it('includes a signed QR payload in paid bookings returned by the API', async () => {
+    const { tier } = await createPublishedEvent();
+    const booking = await createPaidBooking(tier.id);
+    const result = await request('/api/bookings', {
+      token: attendeeA.token,
+    });
+
+    assert.equal(result.status, 200);
+    const listedBooking = result.data.find(
+      (item) => item.reference === booking.reference,
+    );
+    assert.equal(listedBooking.ticketToken, booking.ticketToken);
+    assert.equal(typeof listedBooking.ticketToken, 'string');
+  });
+
   it('allows staff to check in a valid paid ticket', async () => {
     const { event, tier } = await createPublishedEvent();
     const booking = await createPaidBooking(tier.id);
+    await assignStaffToEvent(event.id);
 
     const result = await request('/api/checkin', {
       method: 'POST',
@@ -1311,9 +1524,27 @@ staffB = await createTestAccount(
     assert.ok(saved.checkedInAt);
   });
 
+  it('rejects check-in by staff not assigned to the event', async () => {
+    const { event, tier } = await createPublishedEvent();
+    const booking = await createPaidBooking(tier.id);
+
+    const result = await request('/api/checkin', {
+      method: 'POST',
+      token: staffB.token,
+      body: {
+        ticketToken: booking.ticketToken,
+        eventId: event.id,
+      },
+    });
+
+    assert.equal(result.status, 403);
+    assert.equal(result.data.error.code, 'FORBIDDEN');
+  });
+
   it('rejects a forged or edited ticket token', async () => {
     const { event, tier } = await createPublishedEvent();
     const booking = await createPaidBooking(tier.id);
+    await assignStaffToEvent(event.id);
 
     const [payload, signature] = booking.ticketToken.split('.');
 
@@ -1338,6 +1569,8 @@ staffB = await createTestAccount(
   it('rejects a ticket belonging to a different event', async () => {
     const first = await createPublishedEvent();
     const second = await createPublishedEvent();
+    await assignStaffToEvent(first.event.id);
+    await assignStaffToEvent(second.event.id);
 
     const booking = await createPaidBooking(first.tier.id);
 
@@ -1374,6 +1607,7 @@ staffB = await createTestAccount(
   it('rejects a refunded booking ticket', async () => {
     const { event, tier } = await createPublishedEvent();
     const booking = await createPaidBooking(tier.id);
+    await assignStaffToEvent(event.id);
 
     const cancellation = await request(
       `/api/bookings/${booking.reference}/cancel`,
@@ -1405,6 +1639,7 @@ staffB = await createTestAccount(
   it('rejects a second scan and returns the first check-in time', async () => {
     const { event, tier } = await createPublishedEvent();
     const booking = await createPaidBooking(tier.id);
+    await assignStaffToEvent(event.id);
 
     const first = await request('/api/checkin', {
       method: 'POST',
@@ -1441,6 +1676,8 @@ staffB = await createTestAccount(
   it('allows exactly one admission when two staff scan simultaneously', async () => {
     const { event, tier } = await createPublishedEvent();
     const booking = await createPaidBooking(tier.id);
+    await assignStaffToEvent(event.id, staffA);
+    await assignStaffToEvent(event.id, staffB);
 
     const scan = (token) => request('/api/checkin', {
       method: 'POST',
