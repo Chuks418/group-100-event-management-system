@@ -17,11 +17,15 @@ import Home from './pages/Home.jsx';
 import Login from './pages/Login.jsx';
 import MyTickets from './pages/MyTickets.jsx';
 import Organizer from './pages/Organizer.jsx';
+import OrganizerStaff from './pages/OrganizerStaff.jsx';
 import Staff from './pages/Staff.jsx';
 
 const LINKS = {
   attendee: [{ to: '/tickets', label: 'My tickets', icon: 'ticket' }],
-  organizer: [{ to: '/organizer', label: 'My events', icon: 'profile' }],
+  organizer: [
+    { to: '/organizer', label: 'My events', icon: 'profile' },
+    { to: '/organizer/staff', label: 'My staff', icon: 'profile' },
+  ],
   staff: [{ to: '/staff', label: 'Check-in', icon: 'ticket' }],
 };
 
@@ -158,6 +162,15 @@ export default function App() {
             element={
               <RequireRole roles={['organizer']}>
                 <Organizer />
+              </RequireRole>
+            }
+          />
+
+          <Route
+            path="/organizer/staff"
+            element={
+              <RequireRole roles={['organizer']}>
+                <OrganizerStaff />
               </RequireRole>
             }
           />

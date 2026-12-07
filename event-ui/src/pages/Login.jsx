@@ -5,6 +5,7 @@ import {
   Box,
   Button,
   Link,
+  MenuItem,
   Paper,
   Stack,
   TextField,
@@ -14,11 +15,12 @@ import {
 import { homeFor, useAuth } from '../auth/AuthContext.jsx';
 
 export default function Login() {
-  const { user, login, signup } = useAuth();
+  const { user, login, signup, organizerSignup } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
 
   const [mode, setMode] = useState('login');
+  const [accountType, setAccountType] = useState('attendee');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -40,12 +42,14 @@ export default function Login() {
       const who =
         mode === 'login'
           ? await login({ email, password })
-          : await signup({
-              name,
-              email,
-              password,
-              role: 'attendee',
-            });
+          : accountType === 'organizer'
+            ? await organizerSignup({ name, email, password })
+            : await signup({
+                name,
+                email,
+                password,
+                role: 'attendee',
+              });
 
       navigate(
         who.role === 'attendee' && from ? from : homeFor(who),
@@ -89,13 +93,30 @@ export default function Login() {
 
             <Typography variant="body2" color="text.secondary">
               {signingUp
-                ? 'Join EventHub and start discovering events.'
+                ? accountType === 'organizer'
+                  ? 'Open an organizer account to publish events.'
+                  : 'Join EventHub and start discovering events.'
                 : 'Log in to continue to your EventHub account.'}
             </Typography>
           </Box>
 
           {signingUp && (
             <>
+              <TextField
+                select
+                label="Account type"
+                value={accountType}
+                onChange={(e) => setAccountType(e.target.value)}
+                fullWidth
+              >
+                <MenuItem value="attendee">
+                  Attendee - discover events and buy tickets
+                </MenuItem>
+                <MenuItem value="organizer">
+                  Event organizer - create events and manage staff
+                </MenuItem>
+              </TextField>
+
               <TextField
                 label="Full name"
                 value={name}
@@ -106,9 +127,9 @@ export default function Login() {
               />
 
               <Alert severity="info">
-                Public registration creates attendee accounts only.
-                Organizer and staff accounts must be created through
-                authorized administrative processes.
+                {accountType === 'organizer'
+                  ? 'Organizers create their own events and their own check-in staff after signing up.'
+                  : 'Check-in staff accounts are created by event organizers.'}
               </Alert>
             </>
           )}

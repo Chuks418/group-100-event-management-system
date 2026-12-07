@@ -95,6 +95,16 @@ export function login({ email, password }) {
   });
 }
 
+// POST /api/auth/organizer-signup -> { token, user }
+// Open to the public. The server sets the role to "organizer".
+
+export function organizerSignup({ name, email, password }) {
+  return request('/api/auth/organizer-signup', {
+    method: 'POST',
+    body: { name, email, password },
+  });
+}
+
 // GET /api/auth/me -> the user the token belongs to
 
 export function me() {
@@ -278,4 +288,60 @@ export function checkIn({ ticketToken, eventId }) {
     method: 'POST',
     body: { ticketToken, eventId },
   });
+}
+
+// --------------------------------------------------
+// ORGANIZER - OWN STAFF
+// --------------------------------------------------
+
+// GET /api/organizer/staff -> [{ id, name, email, createdAt, eventIds }]
+
+export function listStaff() {
+  return request('/api/organizer/staff');
+}
+
+// POST /api/organizer/staff
+// -> { user, eventId?, temporaryPassword? } (the password is shown once)
+
+export function createStaff({ name, email, password, eventId }) {
+  return request('/api/organizer/staff', {
+    method: 'POST',
+    body: {
+      name,
+      email,
+      ...(password ? { password } : {}),
+      ...(eventId ? { eventId } : {}),
+    },
+  });
+}
+
+// POST /api/organizer/staff/import
+// -> { createdCount, skippedCount, created, skipped }
+
+export function importStaff({ csv, eventId }) {
+  return request('/api/organizer/staff/import', {
+    method: 'POST',
+    body: { csv, ...(eventId ? { eventId } : {}) },
+  });
+}
+
+export function removeStaff(staffId) {
+  return request(
+    `/api/organizer/staff/${encodeURIComponent(staffId)}/remove`,
+    { method: 'POST' },
+  );
+}
+
+export function assignStaff(eventId, staffId) {
+  return request(
+    `/api/organizer/events/${encodeURIComponent(eventId)}/staff`,
+    { method: 'POST', body: { staffId } },
+  );
+}
+
+export function unassignStaff(eventId, staffId) {
+  return request(
+    `/api/organizer/events/${encodeURIComponent(eventId)}/staff/${encodeURIComponent(staffId)}/remove`,
+    { method: 'POST' },
+  );
 }

@@ -51,14 +51,18 @@ export function AuthProvider({ children }) {
 
   const login = useCallback(async (credentials) => start(await api.login(credentials)), [start]);
   const signup = useCallback(async (details) => start(await api.signup(details)), [start]);
+  const organizerSignup = useCallback(
+    async (details) => start(await api.organizerSignup(details)),
+    [start],
+  );
   const logout = useCallback(() => {
     clearSession();
     setUser(null);
   }, []);
 
   const value = useMemo(
-    () => ({ user, checking, expired, login, signup, logout }),
-    [user, checking, expired, login, signup, logout],
+    () => ({ user, checking, expired, login, signup, organizerSignup, logout }),
+    [user, checking, expired, login, signup, organizerSignup, logout],
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
