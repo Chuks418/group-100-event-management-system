@@ -283,6 +283,13 @@ export function unpublishEvent(eventId) {
 // STAFF CHECK-IN
 // --------------------------------------------------
 
+// GET /api/staff/events -> { events: [...] }, only the events
+// this staff member has been assigned to.
+
+export function listAssignedEvents() {
+  return request('/api/staff/events');
+}
+
 export function checkIn({ ticketToken, eventId }) {
   return request('/api/checkin', {
     method: 'POST',

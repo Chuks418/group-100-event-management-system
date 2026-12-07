@@ -263,6 +263,13 @@ export function createSqliteRepository(db) {
       SELECT event_id FROM staff_event_assignments
       WHERE staff_id = ? ORDER BY assigned_at, event_id
     `),
+    listEventsForStaff: db.prepare(`
+      SELECT events.* FROM events
+      JOIN staff_event_assignments
+        ON staff_event_assignments.event_id = events.id
+      WHERE staff_event_assignments.staff_id = ?
+      ORDER BY events.starts_at, events.id
+    `),
     listStaffForEvent: db.prepare(`
       SELECT users.* FROM users
       JOIN staff_event_assignments
@@ -851,6 +858,10 @@ export function createSqliteRepository(db) {
       return statements.listEventIdsForStaff
         .all(staffId)
         .map((row) => row.event_id);
+    },
+
+    async listEventsForStaff(staffId) {
+      return statements.listEventsForStaff.all(staffId).map(mapEvent);
     },
 
     async listStaffForEvent(eventId) {

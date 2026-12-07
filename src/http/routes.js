@@ -502,6 +502,16 @@ export function createApiRouter(
   // STAFF TICKET CHECK-IN
   // --------------------------------------------------
 
+  // The events the signed-in staff member is assigned to.
+  router.get('/api/staff/events', async ({ request }) => {
+    const user = await requireUser(request, repository);
+    requireRole(user, 'staff');
+
+    const events = await checkinService.listAssignedEvents(user.id);
+
+    return { status: 200, body: { events } };
+  });
+
   router.post('/api/checkin', async ({ request, body }) => {
     enforceRateLimit(checkinRateLimiter, request);
 

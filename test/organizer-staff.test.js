@@ -489,6 +489,66 @@ describe('organizer accounts and their staff', () => {
     assert.equal(denied.status, 403);
   });
 
+  it('lets one staff member work several events, and shows them only those', async () => {
+    const org = (await registerOrganizer('org-multi@example.com')).data;
+    const other = (await registerOrganizer('org-multi-other@example.com')).data;
+
+    const first = await publishedEvent(org.token);
+    const second = await publishedEvent(org.token);
+    const third = await publishedEvent(org.token);
+    const foreign = await publishedEvent(other.token);
+
+    const staff = (
+      await request('/api/organizer/staff', {
+        method: 'POST',
+        token: org.token,
+        body: { email: 'multi-staff@example.com', password: 'Password123!', eventId: first.event.id },
+      })
+    ).data.user;
+
+    // The same staff member joins a second event; the third is never assigned.
+    const more = await request(`/api/organizer/events/${second.event.id}/staff`, {
+      method: 'POST',
+      token: org.token,
+      body: { staffId: staff.id },
+    });
+    assert.equal(more.status, 200);
+
+    const token = await staffToken('multi-staff@example.com', 'Password123!');
+
+    const mine = await request('/api/staff/events', { token });
+    assert.equal(mine.status, 200);
+    assert.deepEqual(
+      mine.data.events.map((e) => e.id).sort(),
+      [first.event.id, second.event.id].sort(),
+    );
+
+    // They can scan at both assigned events, but not the third or a foreign one.
+    for (const { event, tier } of [first, second]) {
+      const ok = await request('/api/checkin', {
+        method: 'POST',
+        token,
+        body: { ticketToken: await paidTicket(tier.id), eventId: event.id },
+      });
+      assert.equal(ok.status, 200);
+    }
+
+    for (const { event, tier } of [third, foreign]) {
+      const denied = await request('/api/checkin', {
+        method: 'POST',
+        token,
+        body: { ticketToken: await paidTicket(tier.id), eventId: event.id },
+      });
+      assert.equal(denied.status, 403);
+    }
+  });
+
+  it('only staff may list assigned events', async () => {
+    const org = (await registerOrganizer('org-se@example.com')).data;
+    assert.equal((await request('/api/staff/events', { token: org.token })).status, 403);
+    assert.equal((await request('/api/staff/events')).status, 401);
+  });
+
   it('removing staff also removes their assignments', async () => {
     const org = (await registerOrganizer('org-rm@example.com')).data;
     const { event } = await publishedEvent(org.token);

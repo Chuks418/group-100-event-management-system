@@ -1,4 +1,4 @@
-﻿import { useState } from 'react';
+﻿import { useRef, useState } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import {
   Alert,
@@ -29,14 +29,26 @@ export default function Login() {
 
   const from = location.state?.from;
 
+  // A new organizer or staff account starts at its own home page. Without
+  // this, the redirect would send them back to whatever page sent them to the
+  // login screen (for example the staff page). Attendees, and anyone logging
+  // in, still return to where they were going.
+  const justSignedUp = useRef(false);
+
+  function destinationFor(who) {
+    if (justSignedUp.current && who.role !== 'attendee') return homeFor(who);
+    return from ?? homeFor(who);
+  }
+
   if (user) {
-    return <Navigate to={from ?? homeFor(user)} replace />;
+    return <Navigate to={destinationFor(user)} replace />;
   }
 
   async function handleSubmit(e) {
     e.preventDefault();
     setBusy(true);
     setError('');
+    justSignedUp.current = mode === 'signup';
 
     try {
       const who =
@@ -52,10 +64,11 @@ export default function Login() {
               });
 
       navigate(
-        who.role === 'attendee' && from ? from : homeFor(who),
+        destinationFor(who),
         { replace: true },
       );
     } catch (err) {
+      justSignedUp.current = false;
       setError(err.message);
       setBusy(false);
     }

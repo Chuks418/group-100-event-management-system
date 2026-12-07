@@ -178,6 +178,8 @@ Organizers register themselves; each organizer then creates and manages their ow
 | `POST /api/organizer/events/:id/staff` | organizer | Body `{staffId}`. Assigns one of the organizer's staff to the event. |
 | `POST /api/organizer/events/:id/staff/:staffId/remove` | organizer | Removes that assignment. |
 
+| `GET /api/staff/events` | staff | The published events this staff member is assigned to (used by the Check-in page). |
+
 Request bodies larger than 1 MB are refused with 413.
 
 ## Important notes
