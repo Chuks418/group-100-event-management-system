@@ -98,7 +98,12 @@ function AddStaffForm({ events, onDone }) {
   }
 
   return (
-    <Paper variant="outlined" component="form" onSubmit={handleSubmit} sx={{ p: 3 }}>
+    <Paper
+      variant="outlined"
+      component="form"
+      onSubmit={handleSubmit}
+      className="organizer-create-panel"
+    >
       <Stack spacing={2.5}>
         <Box>
           <Typography variant="h5" component="h2">
@@ -192,7 +197,12 @@ function ImportStaffForm({ events, onDone }) {
   const withPasswords = result?.created.filter((row) => row.temporaryPassword) ?? [];
 
   return (
-    <Paper variant="outlined" component="form" onSubmit={handleSubmit} sx={{ p: 3 }}>
+    <Paper
+      variant="outlined"
+      component="form"
+      onSubmit={handleSubmit}
+      className="organizer-create-panel"
+    >
       <Stack spacing={2.5}>
         <Box>
           <Typography variant="h5" component="h2">
@@ -280,10 +290,12 @@ function StaffRow({ member, events, onChanged, onError }) {
   }
 
   return (
-    <Paper variant="outlined" sx={{ p: 2 }}>
+    <Paper variant="outlined" className="organizer-event-card">
       <Stack spacing={1.5}>
         <Box>
-          <Typography variant="subtitle1">{member.name || member.email}</Typography>
+          <Typography variant="h6" component="h3">
+            {member.name || member.email}
+          </Typography>
           {member.name && (
             <Typography variant="body2" color="text.secondary">
               {member.email}
@@ -376,11 +388,16 @@ export default function OrganizerStaff() {
 
   return (
     <Stack spacing={4}>
-      <Box>
-        <Typography variant="h4" component="h1">
+      <Box className="organizer-dashboard-hero">
+        <Typography className="organizer-dashboard-eyebrow">
+          TEAM MANAGEMENT
+        </Typography>
+
+        <Typography variant="h3" component="h1">
           My staff
         </Typography>
-        <Typography color="text.secondary">
+
+        <Typography>
           Create check-in accounts for your team and choose which of your events each person
           can scan.
         </Typography>
@@ -393,17 +410,23 @@ export default function OrganizerStaff() {
         <ImportStaffForm events={events} onDone={load} />
       </Box>
 
-      <Box>
-        <Typography variant="h5" component="h2" sx={{ mb: 2 }}>
+      <Box className="organizer-events-section">
+        <Typography variant="h5" component="h2">
           Your staff ({staff.length})
         </Typography>
 
-        {loading && <Typography role="status">Loading…</Typography>}
+        {loading && (
+          <Typography role="status" sx={{ color: 'rgba(255, 255, 255, 0.82)' }}>
+            Loading…
+          </Typography>
+        )}
 
         {!loading && staff.length === 0 && (
-          <Typography color="text.secondary">
-            No staff yet. Add someone above or import a CSV.
-          </Typography>
+          <Box className="event-empty-state">
+            <Typography>
+              No staff yet. Add someone above or import a CSV.
+            </Typography>
+          </Box>
         )}
 
         <Stack spacing={2}>
