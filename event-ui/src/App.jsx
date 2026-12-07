@@ -1,11 +1,17 @@
 ﻿
-import { Link as RouterLink, Route, Routes } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { Link as RouterLink, Route, Routes, useLocation } from 'react-router-dom';
 import {
   Alert,
   AppBar,
   Box,
   Button,
   Container,
+  Divider,
+  Drawer,
+  IconButton,
+  List,
+  ListItemButton,
   Toolbar,
   Typography,
 } from '@mui/material';
@@ -58,6 +64,18 @@ function NavIcon({ type }) {
 
 function NavBar() {
   const { user, logout } = useAuth();
+  const { pathname } = useLocation();
+  const [menuOpen, setMenuOpen] = useState(false);
+
+  // Close the menu whenever the page changes.
+  useEffect(() => {
+    setMenuOpen(false);
+  }, [pathname]);
+
+  const links = [
+    { to: '/', label: 'Discover events', icon: 'compass' },
+    ...(user ? LINKS[user.role] ?? [] : []),
+  ];
 
   return (
     <AppBar position="static" className="event-appbar">
@@ -72,18 +90,9 @@ function NavBar() {
           Event<span>Hub</span>
         </Typography>
 
-        <Box className="event-nav-links">
-          <Button
-            color="inherit"
-            component={RouterLink}
-            to="/"
-            className="event-nav-button"
-          >
-            <NavIcon type="compass" />
-            <span>Discover events</span>
-          </Button>
-
-          {user && LINKS[user.role]?.map((link) => (
+        {/* Wide screens: links in the bar */}
+        <Box className="event-nav-links event-nav-desktop">
+          {links.map((link) => (
             <Button
               key={link.to}
               color="inherit"
@@ -100,7 +109,7 @@ function NavBar() {
         <Box sx={{ flexGrow: 1 }} />
 
         {user ? (
-          <Box className="event-user-actions">
+          <Box className="event-user-actions event-nav-desktop">
             <Typography variant="body2" className="event-user-label">
               {user.name} · {user.role}
             </Typography>
@@ -113,13 +122,98 @@ function NavBar() {
             color="inherit"
             component={RouterLink}
             to="/login"
-            className="event-nav-button"
+            className="event-nav-button event-nav-desktop"
           >
             <NavIcon type="profile" />
             <span>Log in</span>
           </Button>
         )}
+
+        {/* Narrow screens: one menu button */}
+        <IconButton
+          color="inherit"
+          className="event-nav-toggle"
+          aria-label="Open menu"
+          aria-expanded={menuOpen}
+          onClick={() => setMenuOpen(true)}
+        >
+          <svg className="event-nav-icon event-nav-burger" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4 7h16M4 12h16M4 17h16" />
+          </svg>
+        </IconButton>
       </Toolbar>
+
+      <Drawer
+        anchor="right"
+        open={menuOpen}
+        onClose={() => setMenuOpen(false)}
+        slotProps={{ paper: { className: 'event-nav-drawer' } }}
+      >
+        <Box className="event-drawer-header">
+          <Typography className="event-brand" component="span">
+            Event<span>Hub</span>
+          </Typography>
+          <IconButton
+            color="inherit"
+            aria-label="Close menu"
+            onClick={() => setMenuOpen(false)}
+          >
+            <svg className="event-nav-icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M6 6l12 12M18 6L6 18" />
+            </svg>
+          </IconButton>
+        </Box>
+
+        {user && (
+          <Typography className="event-drawer-user">
+            {user.name} · {user.role}
+          </Typography>
+        )}
+
+        <Divider className="event-drawer-divider" />
+
+        <List component="nav" aria-label="Main">
+          {links.map((link) => (
+            <ListItemButton
+              key={link.to}
+              component={RouterLink}
+              to={link.to}
+              selected={pathname === link.to}
+              className="event-drawer-link"
+            >
+              <NavIcon type={link.icon} />
+              <span>{link.label}</span>
+            </ListItemButton>
+          ))}
+        </List>
+
+        <Divider className="event-drawer-divider" />
+
+        <Box className="event-drawer-footer">
+          {user ? (
+            <Button
+              variant="outlined"
+              color="inherit"
+              fullWidth
+              onClick={() => {
+                setMenuOpen(false);
+                logout();
+              }}
+            >
+              Log out
+            </Button>
+          ) : (
+            <Button
+              variant="contained"
+              fullWidth
+              component={RouterLink}
+              to="/login"
+            >
+              Log in
+            </Button>
+          )}
+        </Box>
+      </Drawer>
     </AppBar>
   );
 }

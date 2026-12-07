@@ -391,27 +391,6 @@ textarea {
   width: 100%;
 }
 
-@media (max-width: 650px) {
-  .event-navbar {
-    gap: 6px;
-  }
-
-  .event-nav-links,
-  .event-user-actions {
-    gap: 2px;
-  }
-
-  .event-user-actions {
-    flex-wrap: wrap;
-    justify-content: flex-end;
-  }
-
-  .event-user-label {
-    width: 100%;
-    text-align: right;
-  }
-}
-
 /* Homepage hero */
 .event-home-hero {
   position: relative;
@@ -1397,24 +1376,77 @@ textarea {
   transform: translateY(-1px);
 }
 
-@media (max-width: 650px) {
-  .event-nav-button {
-    width: 42px;
-    min-width: 42px !important;
-    height: 42px;
-    min-height: 42px;
-    justify-content: center;
-    padding: 6px !important;
+/* Navbar: hamburger menu on narrow screens */
+.event-nav-toggle {
+  display: none !important;
+}
+
+.event-navbar {
+  flex-wrap: nowrap !important;
+}
+
+@media (max-width: 960px) {
+  .event-nav-desktop {
+    display: none !important;
   }
 
-  .event-nav-icon {
-    width: 20px;
-    height: 20px;
+  .event-nav-toggle {
+    display: inline-flex !important;
+    margin-left: auto;
   }
+}
 
-  .event-nav-button span {
-    display: none;
-  }
+.event-nav-burger {
+  width: 24px;
+  height: 24px;
+}
+
+.event-nav-drawer {
+  width: min(86vw, 320px);
+  background: rgba(19, 25, 55, 0.98) !important;
+  color: #f5f2ff !important;
+  border-left: 1px solid rgba(169, 227, 216, 0.18);
+}
+
+.event-drawer-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 12px 6px 20px;
+}
+
+.event-drawer-user {
+  padding: 0 20px 12px;
+  color: rgba(245, 242, 255, 0.8) !important;
+  font-size: 0.9rem !important;
+  overflow-wrap: anywhere;
+}
+
+.event-drawer-divider {
+  border-color: rgba(169, 227, 216, 0.18) !important;
+}
+
+.event-drawer-link {
+  display: flex !important;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  margin: 2px 10px;
+  border-radius: 10px !important;
+  color: inherit !important;
+  font-weight: 700;
+}
+
+.event-drawer-link.Mui-selected {
+  background: rgba(169, 227, 216, 0.16) !important;
+}
+
+.event-drawer-link:hover {
+  background: rgba(255, 255, 255, 0.08) !important;
+}
+
+.event-drawer-footer {
+  padding: 16px 20px;
 }
 
 /* Checkout payment card options */
