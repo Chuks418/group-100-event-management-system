@@ -8,6 +8,24 @@ export function createCheckinService(
   } = {},
 ) {
   return {
+    // The events this staff member may scan tickets for: only those an
+    // organizer has assigned to them. Drafts are left out, since they have no
+    // tickets yet.
+    async listAssignedEvents(staffId) {
+      const events = await repository.listEventsForStaff(staffId);
+
+      return events
+        .filter((event) => event.status === 'published')
+        .map(({ id, title, city, venue, startsAt, imageUrl }) => ({
+          id,
+          title,
+          city,
+          venue,
+          startsAt,
+          imageUrl,
+        }));
+    },
+
     async checkIn({ ticketToken, eventId, staffId }) {
       if (
         typeof ticketToken !== 'string' ||

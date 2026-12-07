@@ -11,7 +11,7 @@ import {
   Typography,
 } from '@mui/material';
 
-import { checkIn, listEvents } from '../api/api.js';
+import { checkIn, listAssignedEvents } from '../api/api.js';
 
 export default function Staff() {
   const [events, setEvents] = useState([]);
@@ -25,7 +25,7 @@ export default function Staff() {
   useEffect(() => {
     let cancelled = false;
 
-    listEvents({ limit: 100 })
+    listAssignedEvents()
       .then(({ events }) => {
         if (!cancelled) {
           setEvents(events);
@@ -123,7 +123,7 @@ export default function Staff() {
               <Box className="staff-loading">
                 <CircularProgress size={28} />
                 <Typography variant="body2" color="text.secondary">
-                  Loading available events…
+                  Loading your events…
                 </Typography>
               </Box>
             ) : (
@@ -145,7 +145,7 @@ export default function Staff() {
 
             {!loadingEvents && events.length === 0 && (
               <Alert severity="info">
-                No events are currently available.
+                You are not assigned to any event yet. Ask the organizer to assign you.
               </Alert>
             )}
 

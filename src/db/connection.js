@@ -87,14 +87,19 @@ function migrateBookingQuantityLimit(db) {
     db.exec('PRAGMA foreign_keys = ON');
   }
 }
-function migrateDatabase(db) {
+export function migrateDatabase(db) {
   ensureColumns(db, 'users', {
     name: "TEXT NOT NULL DEFAULT ''",
     email: 'TEXT',
     password_hash: 'TEXT',
     role: "TEXT NOT NULL DEFAULT 'attendee' CHECK (role IN ('attendee', 'organizer', 'staff'))",
     created_at: 'TEXT',
+    organizer_id: 'TEXT REFERENCES users(id)',
   });
+
+  db.exec(
+    'CREATE INDEX IF NOT EXISTS users_organizer_idx ON users(organizer_id)',
+  );
 
   db.exec(`
     CREATE UNIQUE INDEX IF NOT EXISTS users_email_unique

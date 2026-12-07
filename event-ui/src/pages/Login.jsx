@@ -1,10 +1,11 @@
-﻿import { useState } from 'react';
+﻿import { useRef, useState } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import {
   Alert,
   Box,
   Button,
   Link,
+  MenuItem,
   Paper,
   Stack,
   TextField,
@@ -14,11 +15,12 @@ import {
 import { homeFor, useAuth } from '../auth/AuthContext.jsx';
 
 export default function Login() {
-  const { user, login, signup } = useAuth();
+  const { user, login, signup, organizerSignup } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
 
   const [mode, setMode] = useState('login');
+  const [accountType, setAccountType] = useState('attendee');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -27,31 +29,46 @@ export default function Login() {
 
   const from = location.state?.from;
 
+  // A new organizer or staff account starts at its own home page. Without
+  // this, the redirect would send them back to whatever page sent them to the
+  // login screen (for example the staff page). Attendees, and anyone logging
+  // in, still return to where they were going.
+  const justSignedUp = useRef(false);
+
+  function destinationFor(who) {
+    if (justSignedUp.current && who.role !== 'attendee') return homeFor(who);
+    return from ?? homeFor(who);
+  }
+
   if (user) {
-    return <Navigate to={from ?? homeFor(user)} replace />;
+    return <Navigate to={destinationFor(user)} replace />;
   }
 
   async function handleSubmit(e) {
     e.preventDefault();
     setBusy(true);
     setError('');
+    justSignedUp.current = mode === 'signup';
 
     try {
       const who =
         mode === 'login'
           ? await login({ email, password })
-          : await signup({
-              name,
-              email,
-              password,
-              role: 'attendee',
-            });
+          : accountType === 'organizer'
+            ? await organizerSignup({ name, email, password })
+            : await signup({
+                name,
+                email,
+                password,
+                role: 'attendee',
+              });
 
       navigate(
-        who.role === 'attendee' && from ? from : homeFor(who),
+        destinationFor(who),
         { replace: true },
       );
     } catch (err) {
+      justSignedUp.current = false;
       setError(err.message);
       setBusy(false);
     }
@@ -89,13 +106,30 @@ export default function Login() {
 
             <Typography variant="body2" color="text.secondary">
               {signingUp
-                ? 'Join EventHub and start discovering events.'
+                ? accountType === 'organizer'
+                  ? 'Open an organizer account to publish events.'
+                  : 'Join EventHub and start discovering events.'
                 : 'Log in to continue to your EventHub account.'}
             </Typography>
           </Box>
 
           {signingUp && (
             <>
+              <TextField
+                select
+                label="Account type"
+                value={accountType}
+                onChange={(e) => setAccountType(e.target.value)}
+                fullWidth
+              >
+                <MenuItem value="attendee">
+                  Attendee - discover events and buy tickets
+                </MenuItem>
+                <MenuItem value="organizer">
+                  Event organizer - create events and manage staff
+                </MenuItem>
+              </TextField>
+
               <TextField
                 label="Full name"
                 value={name}
@@ -106,9 +140,9 @@ export default function Login() {
               />
 
               <Alert severity="info">
-                Public registration creates attendee accounts only.
-                Organizer and staff accounts must be created through
-                authorized administrative processes.
+                {accountType === 'organizer'
+                  ? 'Organizers create their own events and their own check-in staff after signing up.'
+                  : 'Check-in staff accounts are created by event organizers.'}
               </Alert>
             </>
           )}

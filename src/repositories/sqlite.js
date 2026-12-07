@@ -56,6 +56,7 @@ function mapUser(row) {
     email: row.email,
     passwordHash: row.password_hash,
     role: row.role,
+    organizerId: row.organizer_id ?? null,
     createdAt: row.created_at,
   };
 }
@@ -223,9 +224,25 @@ export function createSqliteRepository(db) {
       ON CONFLICT(id) DO NOTHING
     `),
     createUser: db.prepare(`
-      INSERT INTO users (id, name, email, password_hash, role, created_at)
-      VALUES (?, ?, ?, ?, ?, ?)
+      INSERT INTO users (
+        id, name, email, password_hash, role, created_at, organizer_id
+      )
+      VALUES (?, ?, ?, ?, ?, ?, ?)
     `),
+    listStaffByOrganizerId: db.prepare(`
+      SELECT * FROM users
+      WHERE organizer_id = ? AND role = 'staff'
+      ORDER BY created_at, id
+    `),
+    // The owner is part of the WHERE, so one organizer can never remove
+    // another organizer's staff.
+    removeStaff: db.prepare(`
+      DELETE FROM users
+      WHERE id = ? AND organizer_id = ? AND role = 'staff'
+    `),
+    deleteAssignmentsForStaff: db.prepare(
+      'DELETE FROM staff_event_assignments WHERE staff_id = ?',
+    ),
     findUserByEmail: db.prepare(
       'SELECT * FROM users WHERE email = ? COLLATE NOCASE',
     ),
@@ -237,6 +254,28 @@ export function createSqliteRepository(db) {
         staff_id, event_id, assigned_at
       )
       VALUES (?, ?, ?)
+    `),
+    deleteStaffEventAssignment: db.prepare(`
+      DELETE FROM staff_event_assignments
+      WHERE staff_id = ? AND event_id = ?
+    `),
+    listEventIdsForStaff: db.prepare(`
+      SELECT event_id FROM staff_event_assignments
+      WHERE staff_id = ? ORDER BY assigned_at, event_id
+    `),
+    listEventsForStaff: db.prepare(`
+      SELECT events.* FROM events
+      JOIN staff_event_assignments
+        ON staff_event_assignments.event_id = events.id
+      WHERE staff_event_assignments.staff_id = ?
+      ORDER BY events.starts_at, events.id
+    `),
+    listStaffForEvent: db.prepare(`
+      SELECT users.* FROM users
+      JOIN staff_event_assignments
+        ON staff_event_assignments.staff_id = users.id
+      WHERE staff_event_assignments.event_id = ?
+      ORDER BY users.created_at, users.id
     `),
     findStaffEventAssignment: db.prepare(`
       SELECT staff_id, event_id, assigned_at
@@ -752,9 +791,44 @@ export function createSqliteRepository(db) {
         user.passwordHash,
         user.role,
         user.createdAt,
+        user.organizerId ?? null,
       );
 
       return user;
+    },
+
+    async listStaffByOrganizerId(organizerId) {
+      return statements.listStaffByOrganizerId.all(organizerId).map(mapUser);
+    },
+
+    // Removes the account and its assignments together or not at all.
+    async removeStaff(staffId, organizerId) {
+      db.exec('BEGIN IMMEDIATE');
+
+      try {
+        const exists = db
+          .prepare(
+            "SELECT 1 FROM users WHERE id = ? AND organizer_id = ? AND role = 'staff'",
+          )
+          .get(staffId, organizerId);
+
+        if (!exists) {
+          db.exec('ROLLBACK');
+          return false;
+        }
+
+        statements.deleteAssignmentsForStaff.run(staffId);
+        const removed = statements.removeStaff.run(staffId, organizerId).changes === 1;
+        db.exec('COMMIT');
+        return removed;
+      } catch (error) {
+        try {
+          db.exec('ROLLBACK');
+        } catch {
+          // Keep the original error.
+        }
+        throw error;
+      }
     },
 
     async findUserByEmail(email) {
@@ -774,6 +848,24 @@ export function createSqliteRepository(db) {
       );
 
       return { staffId, eventId, assignedAt };
+    },
+
+    async unassignStaffFromEvent(staffId, eventId) {
+      statements.deleteStaffEventAssignment.run(staffId, eventId);
+    },
+
+    async listEventIdsForStaff(staffId) {
+      return statements.listEventIdsForStaff
+        .all(staffId)
+        .map((row) => row.event_id);
+    },
+
+    async listEventsForStaff(staffId) {
+      return statements.listEventsForStaff.all(staffId).map(mapEvent);
+    },
+
+    async listStaffForEvent(eventId) {
+      return statements.listStaffForEvent.all(eventId).map(mapUser);
     },
 
     async isStaffAssignedToEvent(staffId, eventId) {

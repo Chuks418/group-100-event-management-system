@@ -6,7 +6,9 @@ CREATE TABLE IF NOT EXISTS users (
   password_hash TEXT,
   role TEXT NOT NULL DEFAULT 'attendee'
     CHECK (role IN ('attendee', 'organizer', 'staff')),
-  created_at TEXT
+  created_at TEXT,
+  -- A staff account belongs to the organizer who created it.
+  organizer_id TEXT REFERENCES users(id)
 );
 
 CREATE TABLE IF NOT EXISTS events (

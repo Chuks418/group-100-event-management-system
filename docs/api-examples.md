@@ -163,6 +163,25 @@ Common HTTP status mappings:
 | 409 | Sold out, invalid state or transition |
 | 500 | Unexpected server error |
 
+## Organizer accounts and staff
+
+Organizers register themselves; each organizer then creates and manages their own staff. Staff can only check in at events they are assigned to.
+
+| Method and path | Who | What it does |
+|---|---|---|
+| `POST /api/auth/organizer-signup` | public (rate limited) | Body `{name, email, password}`. Creates an organizer; the role is set by the server. |
+| `POST /api/organizer/staff` | organizer | Body `{name?, email, password?, eventId?}`. Without a password, a temporary one is returned once. `eventId` also assigns the staff member to that event. |
+| `POST /api/organizer/staff/import` | organizer | Body `{csv, eventId?}`. Columns `name,email,password` (header optional; without one: `email,password`). Up to 200 rows. Returns `created` and `skipped` with reasons. |
+| `GET /api/organizer/staff` | organizer | Lists the organizer's staff with their event ids. |
+| `POST /api/organizer/staff/:id/remove` | organizer | Deletes one of the organizer's staff accounts and its assignments. |
+| `GET /api/organizer/events/:id/staff` | organizer | Staff assigned to one of the organizer's events. |
+| `POST /api/organizer/events/:id/staff` | organizer | Body `{staffId}`. Assigns one of the organizer's staff to the event. |
+| `POST /api/organizer/events/:id/staff/:staffId/remove` | organizer | Removes that assignment. |
+
+| `GET /api/staff/events` | staff | The published events this staff member is assigned to (used by the Check-in page). |
+
+Request bodies larger than 1 MB are refused with 413.
+
 ## Important notes
 
 - Data is stored in memory and is lost when the server restarts.

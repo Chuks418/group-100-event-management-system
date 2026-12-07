@@ -3,6 +3,7 @@ import { Router } from './router.js';
 import { DomainError } from '../domain/errors.js';
 import { requireUser, requireRole } from './guards.js';
 import { createRateLimiter } from '../lib/rateLimit.js';
+import { createOrganizerService } from '../services/organizerService.js';
 
 function requireBody(body) {
   if (!body || typeof body !== 'object' || Array.isArray(body)) {
@@ -45,6 +46,11 @@ export function createApiRouter(
       limit: 30,
       windowMs: 60 * 1000,
     }),
+    signupRateLimiter = createRateLimiter({
+      limit: 10,
+      windowMs: 15 * 60 * 1000,
+    }),
+    organizerService = createOrganizerService(repository),
   } = {},
 ) {
   const router = new Router();
@@ -126,6 +132,89 @@ export function createApiRouter(
 
     return { status: 200, body: currentUser };
   });
+
+  // --------------------------------------------------
+  // ORGANIZER ACCOUNTS AND THEIR STAFF
+  // --------------------------------------------------
+
+  // Open to the public, but the role is fixed to organizer on the server.
+  router.post('/api/auth/organizer-signup', async ({ request, body }) => {
+    enforceRateLimit(signupRateLimiter, request);
+
+    const result = await organizerService.registerOrganizer(requireBody(body));
+
+    return { status: 201, body: result };
+  });
+
+  async function requireOrganizer(request) {
+    const user = await requireUser(request, repository);
+    requireRole(user, 'organizer');
+    return user;
+  }
+
+  router.get('/api/organizer/staff', async ({ request }) => {
+    const user = await requireOrganizer(request);
+
+    return { status: 200, body: await organizerService.listStaff(user) };
+  });
+
+  router.post('/api/organizer/staff', async ({ request, body }) => {
+    const user = await requireOrganizer(request);
+
+    const result = await organizerService.createStaff(user, requireBody(body));
+
+    return { status: 201, body: result };
+  });
+
+  router.post('/api/organizer/staff/import', async ({ request, body }) => {
+    const user = await requireOrganizer(request);
+
+    const result = await organizerService.importStaff(user, requireBody(body));
+
+    return { status: 200, body: result };
+  });
+
+  router.post('/api/organizer/staff/:id/remove', async ({ request, params }) => {
+    const user = await requireOrganizer(request);
+
+    return {
+      status: 200,
+      body: await organizerService.removeStaff(user, params.id),
+    };
+  });
+
+  router.get('/api/organizer/events/:id/staff', async ({ request, params }) => {
+    const user = await requireOrganizer(request);
+
+    return {
+      status: 200,
+      body: await organizerService.listEventStaff(user, params.id),
+    };
+  });
+
+  router.post('/api/organizer/events/:id/staff', async ({ request, params, body }) => {
+    const user = await requireOrganizer(request);
+
+    const result = await organizerService.assignStaff(
+      user,
+      params.id,
+      requireBody(body).staffId,
+    );
+
+    return { status: 200, body: result };
+  });
+
+  router.post(
+    '/api/organizer/events/:id/staff/:staffId/remove',
+    async ({ request, params }) => {
+      const user = await requireOrganizer(request);
+
+      return {
+        status: 200,
+        body: await organizerService.unassignStaff(user, params.id, params.staffId),
+      };
+    },
+  );
 
   // --------------------------------------------------
   // ORGANIZER EVENT MANAGEMENT
@@ -412,6 +501,16 @@ export function createApiRouter(
   // --------------------------------------------------
   // STAFF TICKET CHECK-IN
   // --------------------------------------------------
+
+  // The events the signed-in staff member is assigned to.
+  router.get('/api/staff/events', async ({ request }) => {
+    const user = await requireUser(request, repository);
+    requireRole(user, 'staff');
+
+    const events = await checkinService.listAssignedEvents(user.id);
+
+    return { status: 200, body: { events } };
+  });
 
   router.post('/api/checkin', async ({ request, body }) => {
     enforceRateLimit(checkinRateLimiter, request);
