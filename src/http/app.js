@@ -60,6 +60,8 @@ const STATUS_BY_ERROR_CODE = {
   BOOKING_EXPIRED: 409,
 
   RATE_LIMITED: 429,
+
+  PAYLOAD_TOO_LARGE: 413,
 };
 
 function sendJson(response, status, body, headers = {}) {
@@ -96,6 +98,8 @@ function sendError(response, status, code, message, details = {}) {
   );
 }
 
+const MAX_BODY_BYTES = 1_000_000;
+
 async function readJsonBody(request) {
   const contentType = request.headers['content-type']
     ?.split(';', 1)[0]
@@ -105,8 +109,19 @@ async function readJsonBody(request) {
   if (contentType !== 'application/json') return undefined;
 
   let text = '';
+  let size = 0;
 
   for await (const chunk of request) {
+    size += chunk.length;
+
+    // Stop reading a huge body instead of holding it all in memory.
+    if (size > MAX_BODY_BYTES) {
+      throw new DomainError(
+        'PAYLOAD_TOO_LARGE',
+        'The request body is too large',
+      );
+    }
+
     text += chunk;
   }
 
@@ -283,6 +298,12 @@ export function createAppServer({
       }
     } catch (error) {
       console.error('Request failed:', error);
+
+      // The rest of an oversized upload was never read. Close the connection
+      // so the unread bytes cannot be mistaken for the next request.
+      if (error?.code === 'PAYLOAD_TOO_LARGE') {
+        response.setHeader('Connection', 'close');
+      }
 
       if (response.headersSent) {
         response.destroy(error);
