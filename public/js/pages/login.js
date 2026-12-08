@@ -1,5 +1,5 @@
 
-import { login, signup } from '../api.js';
+import { login, signup, organizerSignup } from '../api.js';
 import { setSession } from '../session.js';
 
 const loginSection = document.querySelector('#login-section');
@@ -109,11 +109,14 @@ signupForm.addEventListener('submit', async (event) => {
   const formData = new FormData(signupForm);
 
   try {
-    const result = await signup({
-      email: String(formData.get('email')).trim(),
-      password: String(formData.get('password')),
-      role: String(formData.get('role')),
-    });
+    const name = String(formData.get('name')).trim();
+    const email = String(formData.get('email')).trim();
+    const password = String(formData.get('password'));
+    const role = String(formData.get('role'));
+
+    const result = role === 'organizer'
+      ? await organizerSignup({ name, email, password })
+      : await signup({ name, email, password, role: 'attendee' });
 
     await completeAuthentication(result);
   } catch (error) {

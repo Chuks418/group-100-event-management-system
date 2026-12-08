@@ -66,10 +66,17 @@ function buildQuery(criteria = {}) {
 
 // Authentication
 
-export function signup({ email, password, role = 'attendee' }) {
+export function signup({ name, email, password, role = 'attendee' }) {
   return apiRequest('/auth/signup', {
     method: 'POST',
-    body: { email, password, role },
+    body: { name, email, password, role },
+  });
+}
+
+export function organizerSignup({ name, email, password }) {
+  return apiRequest('/auth/organizer-signup', {
+    method: 'POST',
+    body: { name, email, password },
   });
 }
 
